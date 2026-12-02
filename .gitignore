@@ -1,0 +1,4 @@
+.claude/
+game.js
+node_modules/
+*.log
