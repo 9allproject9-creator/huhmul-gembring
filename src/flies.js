@@ -58,14 +58,15 @@ export function createFlies(town, player) {
         if (!can) continue;
         const d2 = f.pos.distanceToSquared(_h);
         nearest = Math.min(nearest, d2);
-        if (d2 < 1.0) { // 호로록!
+        if (d2 < (player.char.tongue ? 2.9 : 1.0)) { // 혀로 쭉~ 호로록!
+          player.char.tongueTo?.(f.pos);
           f.dead = RESPAWN;
           game.flies = (game.flies ?? 0) + 1;
           api.eaten = game.flies;
           sfx.slurp();
           sparkles(f.pos, 6, 0xc0eb75, 2);
           wordPop(Math.random() < 0.25 ? '냠냠!' : '호로록!', _v.copy(_h).setY(_h.y + 0.7), '#d8f5a2', 0.6);
-          if (game.flies === 1) toast('🪰 파리 <b>호로록!</b> 겜브링이 파리를 먹었어요 <small>(쓰레기통·화장실 근처에 많아요)</small>', 3000);
+          if (game.flies === 1) toast('🪰 혀로 쭉~ <b>호로록!</b> 개구리 겜브링이 파리를 먹었어요 <small>(쓰레기통·화장실 근처에 많아요)</small>', 3000);
           emit('fly', game.flies);
         }
       }

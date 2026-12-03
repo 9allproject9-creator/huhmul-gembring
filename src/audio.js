@@ -46,8 +46,24 @@ function noise(dur, vol, freq, type = 'lowpass', delay = 0, q = 0.7) {
   src.start(t, Math.random()); src.stop(t + dur + 0.05);
 }
 
+// 개구리 울음 한 마디: 낮은 톱니파를 1초에 30번쯤 떨리게
+function ribbit(delay, dur, f0, f1, vol) {
+  const a = audio(); if (!a) return;
+  const t = a.currentTime + delay;
+  const o = a.createOscillator(), f = a.createBiquadFilter(), am = a.createGain(), g = a.createGain(), lfo = a.createOscillator(), depth = a.createGain();
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f1, t + dur);
+  f.type = 'bandpass'; f.frequency.value = 820; f.Q.value = 1.8;
+  lfo.type = 'square'; lfo.frequency.value = 31; depth.gain.value = 0.5; am.gain.value = 0.5;
+  lfo.connect(depth).connect(am.gain);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.02);
+  g.gain.setValueAtTime(vol, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(f).connect(am).connect(g).connect(sfxBus);
+  o.start(t); lfo.start(t); o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+}
+
 let lastStep = 0;
 export const sfx = {
+  croak: (v = 1) => { const p = 0.92 + Math.random() * 0.16; ribbit(0, 0.15, 150 * p, 205 * p, 0.3 * v); ribbit(0.2, 0.23, 190 * p, 112 * p, 0.34 * v); },
   jump: () => tone('square', 330, 620, 0.12, 0.045),
   boing: () => { tone('sine', 150, 720, 0.42, 0.26); tone('triangle', 230, 950, 0.3, 0.07); },
   boom: () => { noise(1.1, 0.95, 420); tone('sine', 95, 26, 0.7, 0.55); noise(0.25, 0.4, 2400, 'bandpass'); },

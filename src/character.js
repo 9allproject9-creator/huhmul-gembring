@@ -6,9 +6,34 @@ const UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1);
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q1 = new THREE.Quaternion();
 const goldMat = new THREE.MeshStandardMaterial({ color: 0xffc23d, metalness: 1, roughness: 0.22 });
 const TORSO_Y = 0.25;
+const ZAX = new THREE.Vector3(0, 0, 1);
 
-// 겜브링 기본 옷차림
-export const GAMBRING_LOOK = { skin: 0xffd6ae, top: 0xff7a2f, topDark: 0xe0601a, pants: 0x34428a, shoe: 0x2b2b2b, hat: 'cap', hatColor: 0x2f80ed, hood: true };
+// 개구리 겜브링 색
+const FROG = { skin: 0x5cbf3c, belly: 0xf2eec0, spot: 0x3e8e28, pad: 0xa8e063, mouth: 0x2a1a10, cheek: 0xff9aa2 };
+
+// 겜브링 기본 모습: 개구리 겜브링 (거꾸로 쓴 파란 모자 + 주황 스카프)
+export const GAMBRING_LOOK = { frog: true, top: 0xff7a2f, topDark: 0xe0601a, hat: 'cap', hatColor: 0x2f80ed };
+
+// 배 볼록 물방울 몸통: 어깨는 좁고, 아래로 갈수록 통통, 앞으로 배가 볼록
+function bellyBulge(geo) {
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i), z = pos.getZ(i);
+    const k = z > 0 ? 1 + 0.22 * Math.exp(-(((y + 0.08) / 0.16) ** 2)) : 0.96;
+    pos.setZ(i, z * k * 0.92);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+const latheGeo = (pts, seg = 30) => bellyBulge(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg));
+// 꼭짓점마다 색 칠하기 (배·턱만 크림색)
+function paint(geo, fn) {
+  const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) { fn(pos.getX(i), pos.getY(i), pos.getZ(i), c); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return geo;
+}
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // ── 간이 화장실에서 나오는 옷 (머리 위 소품 + 망토) ──
 const sh = (m) => { m.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } }); return m; };
@@ -168,19 +193,9 @@ export class Character {
     const torso = this.torso = new THREE.Group();
     torso.position.set(0, TORSO_Y, 0);
     this.root.add(torso);
-    {
-      // 배 볼록 물방울 몸통: 어깨는 좁고, 아래로 갈수록 통통, 앞으로 배가 볼록
-      const belly = (geo) => {
-        const pos = geo.attributes.position;
-        for (let i = 0; i < pos.count; i++) {
-          const y = pos.getY(i), z = pos.getZ(i);
-          const k = z > 0 ? 1 + 0.22 * Math.exp(-(((y + 0.08) / 0.16) ** 2)) : 0.96;
-          pos.setZ(i, z * k * 0.92);
-        }
-        geo.computeVertexNormals();
-        return geo;
-      };
-      const lathe = (pts) => belly(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 30));
+    if (o.frog) this.buildFrogBody(torso, o, M);
+    else {
+      const lathe = (pts) => latheGeo(pts);
       const hoodie = new THREE.Mesh(lathe([[0.372, -0.17], [0.375, -0.1], [0.362, 0], [0.322, 0.1], [0.262, 0.2], [0.212, 0.28], [0.17, 0.34], [0.12, 0.38], [0, 0.41]]), M(o.top, cloth));
       const shorts = new THREE.Mesh(lathe([[0, -0.36], [0.12, -0.35], [0.22, -0.32], [0.29, -0.27], [0.335, -0.21], [0.355, -0.13]]), M(o.pants, cloth));
       torso.add(hoodie, shorts);
@@ -210,7 +225,8 @@ export class Character {
     head.position.set(0, 0.36, 0);
     torso.add(head);
     const face = this.face = {};
-    {
+    if (o.frog) this.buildFrogHead(head, o, M);
+    else {
       const skull = new THREE.Mesh(new THREE.SphereGeometry(0.36, 32, 24), M(o.skin, skinOpt));
       skull.position.y = 0.32;
       head.add(skull);
@@ -311,8 +327,9 @@ export class Character {
       torso.add(th);
       return [th, shin];
     };
-    [this.armL, this.foreL] = arm(1); [this.armR, this.foreR] = arm(-1);
-    [this.legL, this.shinL] = leg(1); [this.legR, this.shinR] = leg(-1);
+    const A = o.frog ? (sd) => this.frogArm(torso, sd, o, M) : arm, L = o.frog ? (sd) => this.frogLeg(torso, sd, o, M) : leg;
+    [this.armL, this.foreL] = A(1); [this.armR, this.foreR] = A(-1);
+    [this.legL, this.shinL] = L(1); [this.legR, this.shinR] = L(-1);
     this.root.traverse((m) => { if (m.isMesh && !(m.material instanceof THREE.MeshBasicMaterial)) { m.castShadow = true; m.receiveShadow = true; } });
     scene.add(this.root);
 
@@ -338,6 +355,202 @@ export class Character {
     this.sp = {};
     this.tg = {};
     for (const k of JKEYS) { this.sp[k] = { x: 0, z: 0, vx: 0, vz: 0 }; this.tg[k] = { x: 0, z: 0 }; }
+  }
+
+  // ── 개구리 겜브링 ──
+  frogMats(o) {
+    if (this.fm) return this.fm;
+    const gold = o.gold ? goldMat : null;
+    this.fm = {
+      skinV: gold ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.02 }),
+      skin: gold ?? mat(FROG.skin, { roughness: 0.42 }),
+      spot: gold ?? mat(FROG.spot, { roughness: 0.5 }),
+      pad: gold ?? mat(FROG.pad, { roughness: 0.5 }),
+      belly: gold ?? mat(FROG.belly, { roughness: 0.6 }),
+    };
+    return this.fm;
+  }
+  buildFrogBody(torso, o, M) {
+    const fm = this.frogMats(o), cG = new THREE.Color(FROG.skin), cB = new THREE.Color(FROG.belly);
+    // 통통한 배 + 앞쪽 크림색 배
+    const geo = paint(latheGeo([[0, -0.37], [0.15, -0.36], [0.27, -0.31], [0.345, -0.22], [0.378, -0.1], [0.372, 0.02], [0.342, 0.14], [0.29, 0.25], [0.22, 0.34], [0.12, 0.4], [0, 0.425]], 32), (x, y, z, c) => {
+      const r = Math.hypot(x, z) || 1;
+      const k = smooth(0.05, 0.45, z / r) * smooth(0.32, 0.12, y) * smooth(-0.4, -0.25, y);
+      c.copy(cG).lerp(cB, k);
+    });
+    const body = new THREE.Mesh(geo, fm.skinV);
+    torso.add(body);
+    // 등 무늬
+    for (const [x, y, z, r] of [[0.13, 0.13, -0.3, 0.06], [-0.15, 0.06, -0.31, 0.055], [0.02, -0.06, -0.34, 0.07], [0.2, -0.16, -0.28, 0.05], [-0.19, -0.2, -0.28, 0.06], [-0.04, 0.27, -0.2, 0.045]]) {
+      const sp = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), fm.spot);
+      sp.position.set(x, y, z); sp.scale.set(1, 0.85, 0.32);
+      sp.quaternion.setFromUnitVectors(ZAX, _v1.set(x, 0, z).normalize());
+      torso.add(sp);
+    }
+    // 겜브링 주황 스카프 + 매듭
+    const scarfM = M(o.top, { roughness: 0.85 }), knotM = M(o.topDark, { roughness: 0.85 });
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.058, 10, 28), scarfM);
+    scarf.position.set(0, 0.34, 0); scarf.rotation.x = Math.PI / 2 + 0.12;
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), knotM);
+    knot.position.set(0.09, 0.3, 0.19);
+    torso.add(scarf, knot);
+    for (const [rz, x] of [[0.35, 0.1], [-0.15, 0.05]]) {
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.18, 0.03), scarfM);
+      tail.geometry.translate(0, -0.09, 0);
+      tail.position.set(x, 0.29, 0.21); tail.rotation.set(-0.25, 0, rz);
+      torso.add(tail);
+    }
+  }
+  buildFrogHead(head, o, M) {
+    const fm = this.frogMats(o), face = this.face, cG = new THREE.Color(FROG.skin), cB = new THREE.Color(FROG.belly);
+    // 넓적한 머리 (턱·목은 크림색)
+    const R = 0.36, SX = 1.22, SY = 0.8, SZ = 1.02, CY = 0.24;
+    const skullGeo = paint(new THREE.SphereGeometry(R, 36, 26), (x, y, z, c) => c.copy(cG).lerp(cB, smooth(-0.32, -0.62, y / R) * smooth(-0.35, 0.1, z / R)));
+    const skull = new THREE.Mesh(skullGeo, fm.skinV);
+    skull.position.y = CY; skull.scale.set(SX, SY, SZ);
+    head.add(skull);
+    // 머리 위로 툭 튀어나온 큰 눈
+    face.eyes = []; face.brows = [];
+    for (const s of [-1, 1]) {
+      const lid = new THREE.Mesh(new THREE.SphereGeometry(0.155, 20, 16), fm.skin);
+      lid.position.set(0.2 * s, 0.47, 0.1);
+      head.add(lid);
+      const eye = new THREE.Group();
+      eye.position.set(0.2 * s, 0.5, 0.15);
+      const white = new THREE.Mesh(new THREE.SphereGeometry(0.135, 20, 16), M(0xffffff, { roughness: 0.2 }));
+      const iris = new THREE.Group();
+      iris.position.set(0.012 * s, 0.01, 0.1);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.072, 16, 12), M(0x151515, { roughness: 0.15 }));
+      pupil.scale.z = 0.5;
+      const shine = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), o.gold ? goldMat : new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      shine.position.set(0.025, 0.03, 0.035);
+      iris.add(pupil, shine);
+      eye.add(white, iris);
+      head.add(eye);
+      face.eyes.push({ g: eye, iris });
+      // 개구리는 눈썹이 없어요 (표정 코드용 자리만)
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), M(FROG.spot));
+      brow.visible = false; brow.position.set(0.2 * s, 0.6, 0.2);
+      head.add(brow);
+      face.brows.push({ m: brow, s });
+      // 볼 터치 + 콧구멍
+      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), M(FROG.cheek, { roughness: 0.9 }));
+      cheek.position.set(0.3 * s, 0.255, 0.262); cheek.scale.set(1, 0.65, 0.35);
+      cheek.quaternion.setFromUnitVectors(ZAX, _v1.set(0.6 * s, 0, 0.8).normalize());
+      const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 5), M(FROG.mouth));
+      nostril.position.set(0.065 * s, 0.31, 0.348);
+      head.add(cheek, nostril);
+    }
+    // 얼굴을 가로지르는 큰 입 (입꼬리 살짝 위로)
+    const ry = 0.13, k = Math.sqrt(1 - ((ry - CY) / (R * SY)) ** 2), ax = R * SX * k * 1.02, az = R * SZ * k * 1.02;
+    const pts = [];
+    for (let i = 0; i <= 16; i++) { const a = -1.15 + (2.3 * i) / 16; pts.push(new THREE.Vector3(ax * Math.sin(a), ry + 0.035 * (a / 1.15) ** 2, az * Math.cos(a))); }
+    face.smile = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 32, 0.016, 6, false), M(FROG.mouth));
+    // 놀란 입: 쩍 벌어진 입 + 혀
+    face.oh = new THREE.Group();
+    const hole = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), M(0x5c1a14));
+    hole.scale.set(1.7, 0.75, 0.4);
+    const tg = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), M(0xff6b8a, { roughness: 0.6 }));
+    tg.position.set(0, -0.035, 0.02); tg.scale.set(1.3, 0.5, 0.6);
+    face.oh.add(hole, tg);
+    face.oh.position.set(0, 0.12, 0.315); face.oh.visible = false;
+    head.add(face.smile, face.oh);
+    // 개굴개굴 목주머니
+    face.sac = new THREE.Mesh(new THREE.SphereGeometry(0.13, 18, 14), fm.belly);
+    face.sac.position.set(0, 0.02, 0.21); face.sac.scale.setScalar(0.55);
+    head.add(face.sac);
+    // 겜브링 파란 모자 (거꾸로)
+    const hc = o.hatColor ?? 0x2f80ed;
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.3, 26, 12, 0, Math.PI * 2, 0, Math.PI / 2), M(hc, { roughness: 0.7 }));
+    cap.position.set(0, 0.43, -0.13); cap.rotation.x = -0.3;
+    const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.032, 24, 1, false, -Math.PI / 2, Math.PI), M(hc, { roughness: 0.7 }));
+    visor.position.set(0, 0.45, -0.39); visor.rotation.set(-0.15, Math.PI, 0); visor.scale.z = 1.05;
+    const btn = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), M(0xffffff));
+    btn.position.set(0, 0.715, -0.22);
+    const badge = new THREE.Mesh(new THREE.CircleGeometry(0.07, 18), M(0xffd43b));
+    badge.position.set(0, 0.645, 0.03); badge.rotation.x = -0.75;
+    head.add(cap, visor, btn, badge);
+    this.hatParts = [cap, visor, btn, badge];
+    // 어질어질 별
+    face.stars = new THREE.Group();
+    face.stars.position.y = 0.86;
+    for (let i = 0; i < 3; i++) {
+      const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), new THREE.MeshBasicMaterial({ color: 0xffe066 }));
+      const a = (i / 3) * Math.PI * 2;
+      st.position.set(Math.cos(a) * 0.36, 0, Math.sin(a) * 0.36);
+      face.stars.add(st);
+    }
+    face.stars.visible = false;
+    head.add(face.stars);
+    // 혀 (파리 잡을 때 쭉!) — 장면에 직접 붙여서 머리 밖으로 뻗어요
+    const tGeo = new THREE.CylinderGeometry(0.03, 0.042, 1, 8, 1).rotateX(Math.PI / 2).translate(0, 0, 0.5);
+    const tMat = mat(0xff6b8a, { roughness: 0.45 });
+    const tongue = new THREE.Mesh(tGeo, tMat), tip = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 10), tMat);
+    tongue.visible = tip.visible = false;
+    scene.add(tongue, tip);
+    this.tongue = { mesh: tongue, tip, t: -1, target: new THREE.Vector3(), mouth: new THREE.Vector3(0, 0.12, 0.32) };
+    this.croakT = 0;
+  }
+  frogArm(torso, side, o) {
+    const fm = this.frogMats(o);
+    const up = new THREE.Group();
+    up.position.set(0.2 * side, 0.26, 0);
+    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), fm.skin);
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.26, 6, 12), fm.skin);
+    upper.position.y = -0.19;
+    up.add(shoulder, upper);
+    const fore = new THREE.Group();
+    fore.position.y = -0.38;
+    const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.047, 0.24, 6, 12), fm.skin);
+    forearm.position.y = -0.15;
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), fm.skin);
+    palm.position.y = -0.33; palm.scale.set(1.05, 0.85, 0.6);
+    fore.add(forearm, palm);
+    // 쫙 벌린 손가락 4개 + 동글동글 빨판
+    for (let i = 0; i < 4; i++) {
+      const ang = (-0.75 + i * 0.5) * side;
+      const dx = Math.sin(ang), dy = -Math.cos(ang);
+      const fin = new THREE.Mesh(new THREE.CapsuleGeometry(0.017, 0.07, 4, 6), fm.skin);
+      fin.position.set(dx * 0.07, -0.36 + dy * 0.05, 0.005); fin.rotation.z = ang;
+      const pad = new THREE.Mesh(new THREE.SphereGeometry(0.027, 8, 6), fm.pad);
+      pad.position.set(dx * 0.115, -0.36 + dy * 0.1, 0.005);
+      fore.add(fin, pad);
+    }
+    up.add(fore);
+    torso.add(up);
+    return [up, fore];
+  }
+  frogLeg(torso, side, o) {
+    const fm = this.frogMats(o);
+    const th = new THREE.Group();
+    th.position.set(0.13 * side, -0.25, 0);
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.28, 6, 12), fm.skin);
+    thigh.position.y = -0.2;
+    th.add(thigh);
+    const shin = new THREE.Group();
+    shin.position.y = -0.4;
+    const shinM = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.3, 6, 12), fm.skin);
+    shinM.position.y = -0.2;
+    // 넓적한 물갈퀴 발 + 발가락 빨판
+    const foot = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.24, 6, 14), fm.pad);
+    foot.rotation.x = Math.PI / 2; foot.scale.set(1.45, 1, 0.3); foot.position.set(0, -0.45, 0.12);
+    shin.add(shinM, foot);
+    for (const dx of [-0.11, 0, 0.11]) {
+      const toe = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), fm.pad);
+      toe.position.set(dx, -0.455, 0.34 - Math.abs(dx) * 0.3); toe.scale.y = 0.6;
+      shin.add(toe);
+    }
+    th.add(shin);
+    torso.add(th);
+    return [th, shin];
+  }
+  // 개굴! (목주머니 두 번 부풀기)
+  croak() { if (this.face.sac) this.croakT = 0.75; }
+  // 혀를 쭉 뻗어서 pos를 낚아채기
+  tongueTo(pos) {
+    if (!this.tongue) return false;
+    this.tongue.t = 0; this.tongue.target.copy(pos);
+    return true;
   }
 
   buildHat(head, o, M) {
@@ -396,6 +609,31 @@ export class Character {
     const irisS = this.expr === 'shock' ? 0.7 : 1;
     for (const e of f.eyes) { e.g.scale.y = eyeY; e.iris.scale.setScalar(irisS); }
     if (f.stars.visible) f.stars.rotation.y += dt * 6;
+    if (f.sac) {
+      if (this.croakT > 0) {
+        this.croakT -= dt;
+        const t = 0.75 - this.croakT;
+        const k = t < 0.32 ? Math.sin((Math.PI * t) / 0.32) : t > 0.38 ? Math.sin(Math.PI * Math.min(1, (t - 0.38) / 0.37)) : 0;
+        f.sac.scale.setScalar(0.55 + k * 0.8);
+      } else f.sac.scale.setScalar(0.55 + Math.sin(this.a.t * 5) * 0.035);
+    }
+    const tg = this.tongue;
+    if (tg && tg.t >= 0) {
+      tg.t += dt;
+      const k = tg.t / 0.24;
+      if (k >= 1 || !this.root.visible) { tg.t = -1; tg.mesh.visible = tg.tip.visible = false; }
+      else {
+        this.head.localToWorld(_v1.copy(tg.mouth));
+        _v2.subVectors(tg.target, _v1);
+        const full = _v2.length() || 1, len = Math.max(0.02, full * Math.sin(Math.PI * k));
+        _v2.divideScalar(full);
+        tg.mesh.visible = tg.tip.visible = true;
+        tg.mesh.position.copy(_v1);
+        tg.mesh.quaternion.setFromUnitVectors(ZAX, _v2);
+        tg.mesh.scale.set(1, 1, len);
+        tg.tip.position.copy(_v1).addScaledVector(_v2, len);
+      }
+    }
   }
 
   // 목표 각도 (x: 앞뒤 스윙, +면 뒤로 / z: 옆, +면 몸 왼쪽(+x)으로)
@@ -586,7 +824,11 @@ export class Character {
     if (this.cape) { this.torso.remove(this.cape); this.cape = null; }
     const keep = key === 'cap' || !!def.keepHat;
     for (const m of this.hatParts ?? []) m.visible = keep;
-    if (def.build) { this.acc = sh(def.build()); this.head.add(this.acc); }
+    if (def.build) {
+      this.acc = sh(def.build());
+      if (this.look.frog) this.acc.position.set(0, 0.03, -0.1); // 큰 눈 뒤로
+      this.head.add(this.acc);
+    }
     if (def.cape) {
       const geo = new THREE.PlaneGeometry(0.66, 1.0, 4, 6).translate(0, -0.5, 0);
       this.cape = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xe03131, roughness: 0.7, side: THREE.DoubleSide }));

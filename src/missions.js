@@ -10,7 +10,7 @@ export function createMissions(town, player) {
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const loo = town.loos[0];
   const list = [
-    { id: 'cannonCar', icon: '🎯', title: '대포 타고 차 터뜨리기', hint: '바로 앞 대포에 걸어 들어가서 마우스로 조준 → 클릭! (빨간 동그라미 = 차 명중)', color: 0xff4d4d },
+    { id: 'cannonCar', icon: '🎯', title: '대포 타고 차 터뜨리기', hint: '바로 앞 대포에 걸어 들어가서 마우스로 조준 → 클릭! 주차장 차 위로 떨어지면 쾅!', color: 0xff4d4d },
     { id: 'chain', icon: '💥', title: '차 5대 연쇄 폭발 (공중에서)', goal: 5, hint: '차가 터지면 위로 뻥! 공중에서 WASD로 다음 차 위에 떨어져요', color: 0xff922b, at: V(-9.6, 0, 31.8), beacon: false },
     { id: 'lot', icon: '🚗', title: '주차장 차 24대 전부 부수기', goal: 24, hint: '대포·방귀·카트로 몽땅! (초록 발판 = 차 다시 세우기)', color: 0xfcc419, at: V(9.6, 0, 43.2), beacon: false },
     { id: 'fartFly', icon: '💨', title: '방귀로 10m 날아오르기', hint: 'Q를 꾹 눌러 모았다가 떼면 뿌우웅! 공중에서 또 뀌면 더 높이', color: 0x94d82d },
@@ -18,7 +18,7 @@ export function createMissions(town, player) {
     { id: 'balloon', icon: '🎈', title: '풍선으로 자동차 띄우기', hint: '상점가의 벌룬건을 줍고, 자동차에 풍선 3방!', color: 0xf783ac, at: town.balloonGun.pos },
     { id: 'flush', icon: '🚽', title: '대왕 변기 하수구 여행', hint: '경사로로 올라가 변기 속에 풍덩 → E! 하수구 타고 바다로 슝~', color: 0x4dabf7, at: V(town.toilet.x, town.toilet.rimY, town.toilet.z) },
     { id: 'costume', icon: '👕', title: '간이 화장실 옷 3번 갈아입기', goal: 3, hint: '파란 간이 화장실 문 앞에서 E', color: 0x3bc9db, at: loo ? V(loo.front.x, 0, loo.front.z) : null },
-    { id: 'fly', icon: '🪰', title: '파리 10마리 호로록', goal: 10, hint: '쓰레기통·화장실·변기 근처 윙윙 소리 나는 곳에 머리를 갖다 대요', color: 0x868e96 },
+    { id: 'fly', icon: '🪰', title: '파리 10마리 호로록', goal: 10, hint: '쓰레기통·화장실·변기 근처 윙윙 소리 나는 곳에 다가가면 혀로 쭉~ 호로록!', color: 0x868e96 },
     { id: 'goal', icon: '⚽', title: '대왕 축구공으로 골 넣기', hint: '축구장의 커다란 공을 몸으로 밀거나 차서 골대로!', color: 0x51cf66, at: town.soccer.home },
     { id: 'shark', icon: '🦈', title: '상어한테 잡아먹히기', hint: '바다 멀리 헤엄쳐 나가서 기다려 봐요… 둥… 둥…', color: 0x339af0, at: V(-4, 0, -72) },
     { id: 'pad', icon: '🎮', title: `황금 게임패드 ${town.gamepads.length}개 모으기`, goal: town.gamepads.length, hint: '아주 높은 곳, 섬, 지붕 위, 변기 옆…', color: 0xffd43b },

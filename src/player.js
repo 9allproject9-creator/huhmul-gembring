@@ -31,7 +31,7 @@ export function createPlayer(town) {
     .setRestitution(0).setDensity(6).setCollisionGroups(GROUPS.player), body);
 
   const ctrl = { grounded: false, wasGrounded: true, minVy: 0, jumpBuf: 0, trampCd: 0, flopReq: false, useReq: false, airT: 0, wade: false, stepT: 0, lockMsg: 0, lastVx: 0, lastVz: 0, lastN: -9, kickCd: 0, cannonCd: 0 };
-  let stepN = 0;
+  let stepN = 0, croakIdle = 9;
   const J = { has: false, fuel: 4.5, max: 4.5, on: false };
   const GAS = { v: 100, max: 100, charging: false, hold: 0, charge: 0, super: 0, cd: 0, msgCd: 0 };
   const milestones = [...MILESTONES];
@@ -40,20 +40,9 @@ export function createPlayer(town) {
     mode: 'walk', facing: SPAWN_FACING,
     kart: null, cannon: null, cannonT: 0, flight: null, ragMinVy: 0, wasWet: false, dived: false,
     emote: null, shake: 0, near: null, awayPos: new THREE.Vector3(), awayWhy: '', hasGun: false,
-    aim: { land: new THREE.Vector3(), hitCar: false, valid: false }, fartY: 0,
+    fartY: 0,
   };
 
-  // 대포 조준선 + 착지 표시
-  const PREV_N = 70;
-  const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd43b, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, fog: false }), PREV_N);
-  dots.frustumCulled = false; dots.visible = false; dots.renderOrder = 19; scene.add(dots);
-  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false });
-  const landRing = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.75, 40), ringMat);
-  landRing.visible = false; landRing.renderOrder = 19; scene.add(landRing);
-  const hitLabel = textSprite('💥 차 명중!', { size: 40, bg: 'rgba(224,49,49,0.9)', depthTest: false, renderOrder: 21 }, 0.55);
-  hitLabel.visible = false; scene.add(hitLabel);
-  const marker = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.2, 36), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false }));
-  marker.visible = false; marker.renderOrder = 18; scene.add(marker);
 
   // ── 도우미 ──
   function inputDir(out) {
@@ -196,7 +185,7 @@ export function createPlayer(town) {
     if (J.on) { J.on = false; setJet(false); }
     GAS.charging = false;
     popup(c.aimable ? '조준!' : '대포 장전!');
-    if (c.aimable) toast('🎯 <b>마우스(또는 WASD)로 조준</b> → <b>클릭/Space 발사!</b><br><small>빨간 동그라미 = 차에 명중 · E 내리기</small>', 3600);
+    if (c.aimable) toast('🎯 <b>마우스(또는 WASD)로 조준</b> → <b>클릭/Space 발사!</b><br><small>포신 방향을 잘 보고 쏴요 · E 내리기</small>', 3600);
     sfx.pop();
     puff(c.zone, 6);
     emit('cannonLoad', c);
@@ -238,74 +227,6 @@ export function createPlayer(town) {
     emit('cannonFire', c);
   }
   p.fire = () => { if (p.mode === 'cannon' && p.cannon) fireCannon(p.cannon); };
-  // 날아갈 길 미리 보기 (실제 물리와 같은 중력·감쇠)
-  const sim = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), next: new THREE.Vector3(), seg: new THREE.Vector3() };
-  function updatePreview() {
-    const c = p.mode === 'cannon' ? p.cannon : null;
-    dots.visible = landRing.visible = hitLabel.visible = !!(c && c.aimable);
-    if (!dots.visible) { p.aim.valid = false; return; }
-    sim.pos.copy(c.muzzle); sim.vel.copy(c.dir).multiplyScalar(c.speed);
-    const h = 1 / 30;
-    let n = 0, hit = null;
-    for (let i = 0; i < 180; i++) {
-      sim.next.copy(sim.pos).addScaledVector(sim.vel, h);
-      sim.vel.y += GRAVITY * h;
-      sim.vel.multiplyScalar(1 / (1 + 0.05 * h));
-      sim.seg.subVectors(sim.next, sim.pos);
-      const len = sim.seg.length();
-      const r = rayN(sim.pos, sim.seg.divideScalar(len), len, GROUPS.qGround);
-      if (r) { hit = r; sim.pos.addScaledVector(sim.seg, r.timeOfImpact); break; }
-      sim.pos.copy(sim.next);
-      const w = waterAt(sim.pos.x, sim.pos.z);
-      if (w && sim.pos.y < w.surface) break;
-      if (i % 2 === 1 && n < PREV_N) { _m.compose(sim.pos, _q.identity(), _s.set(1, 1, 1)); dots.setMatrixAt(n++, _m); }
-    }
-    dots.count = n; dots.instanceMatrix.needsUpdate = true;
-    const onCar = !!(hit && game.cars?.isCar(hit.collider.handle));
-    p.aim.valid = true; p.aim.hitCar = onCar; p.aim.land.copy(sim.pos);
-    landRing.position.copy(sim.pos);
-    if (hit) { landRing.quaternion.setFromUnitVectors(ZF, _v1.set(hit.normal.x, hit.normal.y, hit.normal.z)); landRing.position.addScaledVector(_v1, 0.06); }
-    else { landRing.quaternion.setFromUnitVectors(ZF, UP); landRing.position.y += 0.05; }
-    ringMat.color.setHex(onCar ? 0xff3b3b : 0xffffff);
-    landRing.scale.setScalar(1 + Math.sin(performance.now() / 120) * 0.08);
-    hitLabel.visible = onCar;
-    hitLabel.position.copy(sim.pos).add(_v1.set(0, 2.2, 0));
-  }
-  // 날아가는 중: 이대로 가면 떨어질 곳 (빨강 = 차 위) — 공중 조종하면 바로바로 바뀌어요
-  const fsim = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), next: new THREE.Vector3(), seg: new THREE.Vector3() };
-  p.flightLand = { pos: new THREE.Vector3(), valid: false, onCar: false };
-  function updateMarker() {
-    marker.visible = false; p.flightLand.valid = false;
-    if (p.mode !== 'ragdoll' || !p.flight || !char.rag) return;
-    const tb = char.torsoBody(), tt = tb.translation(), lv = tb.linvel();
-    fsim.pos.set(tt.x, tt.y, tt.z); fsim.vel.set(lv.x, lv.y, lv.z);
-    const h = 1 / 30;
-    let hit = null, steps = 0, wet = false;
-    for (; steps < 150; steps++) {
-      fsim.next.copy(fsim.pos).addScaledVector(fsim.vel, h);
-      fsim.vel.y += GRAVITY * h;
-      fsim.vel.multiplyScalar(1 / (1 + 0.05 * h));
-      fsim.seg.subVectors(fsim.next, fsim.pos);
-      const len = fsim.seg.length();
-      if (len > 1e-4) {
-        const r = rayN(fsim.pos, fsim.seg.divideScalar(len), len, GROUPS.qGround);
-        if (r) { hit = r; fsim.pos.addScaledVector(fsim.seg, r.timeOfImpact); break; }
-      }
-      fsim.pos.copy(fsim.next);
-      const w = waterAt(fsim.pos.x, fsim.pos.z);
-      if (w && fsim.pos.y < w.surface) { fsim.pos.y = w.surface; wet = true; break; }
-    }
-    if ((!hit && !wet) || steps < 4) return; // 너무 멀거나 이미 거의 땅
-    const onCar = !!(hit && game.cars?.isCar(hit.collider.handle));
-    p.flightLand.valid = true; p.flightLand.onCar = onCar; p.flightLand.pos.copy(fsim.pos);
-    marker.visible = true;
-    marker.position.copy(fsim.pos);
-    if (hit) { marker.quaternion.setFromUnitVectors(ZF, _v1.set(hit.normal.x, hit.normal.y, hit.normal.z)); marker.position.addScaledVector(_v1, 0.08); }
-    else { marker.quaternion.setFromUnitVectors(ZF, UP); marker.position.y += 0.06; }
-    marker.material.color.setHex(onCar ? 0xff3b3b : 0xffffff);
-    marker.scale.setScalar((onCar ? 1.5 : 1) * (1 + Math.sin(performance.now() / 110) * 0.08));
-  }
-
   // ── 카트 ──
   function enterKart(k) {
     p.mode = 'kart'; p.kart = k; k.driver = p;
@@ -773,8 +694,17 @@ export function createPlayer(town) {
   };
 
   // ── 매 화면 ──
+  // 개굴! (C 키, 가끔 혼자서도)
+  p.croak = (quiet) => {
+    if (!char.face.sac || char.croakT > 0 || p.mode === 'away' || p.mode === 'ending' || !char.root.visible) return;
+    char.croak();
+    sfx.croak(quiet ? 0.55 : 1);
+    if (!quiet) wordPop('개굴!', char.headWorld(_v4).setY(_v4.y + 1.1), '#c0eb75', 0.55);
+  };
   p.frame = (dt) => {
     char.update(dt);
+    croakIdle -= dt;
+    if (croakIdle <= 0) { croakIdle = rand(10, 18); if (p.mode === 'walk' && ctrl.grounded) p.croak(true); }
     if (p.mode === 'walk' || p.mode === 'swim') {
       const t = body.translation(), v = body.linvel();
       char.root.position.set(t.x, t.y, t.z);
@@ -814,8 +744,6 @@ export function createPlayer(town) {
     }
     // 힘주는 중: 가스가 새어 나옴
     if (GAS.charging && GAS.charge > 0.45 && canFart() && Math.random() < dt * 10 * GAS.charge) fartCloud(buttPos(_v2), _v3.set(0, -0.6, 0), 0.04);
-    updatePreview();
-    updateMarker();
     char.headWorld(_v1);
     tag.visible = (char.root.visible || !!char.rag) && p.mode !== 'cannon';
     tag.position.set(_v1.x, _v1.y + 0.95, _v1.z);
@@ -836,7 +764,7 @@ export function createPlayer(town) {
       else if (npc) p.near = { type: 'npc', signed: npc.signed };
       else if (p.mode === 'walk' && nearestKart(t, 3.0)) p.near = { type: 'kart' };
     } else if (p.mode === 'kart') p.near = { type: 'driving' };
-    else if (p.mode === 'cannon') p.near = { type: 'cannon', hit: p.aim.hitCar };
+    else if (p.mode === 'cannon') p.near = { type: 'cannon' };
     else if (p.mode === 'ragdoll' && char.rag) p.near = p.flight ? { type: 'flight' } : char.rag.t > 1.0 ? { type: 'ragdoll' } : null;
   };
 
@@ -846,6 +774,7 @@ export function createPlayer(town) {
     else if (code === 'KeyF') { if (p.mode === 'kart') p.exitKart(true); else if (p.mode !== 'cannon') ctrl.flopReq = true; }
     else if (code === 'KeyE') { if (p.mode === 'cannon') exitCannon(); else ctrl.useReq = true; }
     else if (code === 'KeyR') { if (p.mode === 'kart') p.kart.reset(); else if (p.mode !== 'cannon') p.respawn(); }
+    else if (code === 'KeyC') p.croak();
   };
 
   // ── 잠깐 사라지기 (간이 화장실·하수구·상어 배 속) ──

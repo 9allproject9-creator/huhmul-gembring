@@ -772,7 +772,7 @@ function buildPlaza(town) {
   staticCollider(RAPIER.ColliderDesc.cylinder(1.2, 1.3).setTranslation(FX, 1.2, 0));
   const plaque = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.5), new THREE.MeshStandardMaterial({ map: canvasTex(320, 100, (cc, w, h) => { cc.fillStyle = '#b8860b'; cc.fillRect(0, 0, w, h); cc.fillStyle = '#fff3c4'; cc.font = `900 46px ${FONT}`; cc.textAlign = 'center'; cc.textBaseline = 'middle'; cc.fillText('겜브링 동상', w / 2, h / 2 + 2); }), metalness: 0.6, roughness: 0.3 }));
   plaque.position.set(FX + 1.38, 1.5, 0); plaque.rotation.y = Math.PI / 2; scene.add(plaque);
-  const statue = new Character({ gold: true, hat: 'cap', hood: true });
+  const statue = new Character({ gold: true, frog: true, hat: 'cap' });
   statue.animate(0.016, { vel: { x: 0, y: 0, z: 0 }, grounded: true, mode: 'statue' });
   statue.root.scale.set(1.25, 1.25, 1.25);
   statue.root.position.set(FX, 2.4 + 0.9 * 1.25, 0);

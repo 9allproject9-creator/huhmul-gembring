@@ -117,9 +117,8 @@ function updateCamera(dt) {
     // 포신 바로 뒤, 살짝 위에서 포구 너머로 내려다보기
     // (포신 오른쪽 어깨 너머라서 떨어질 곳이 포신에 안 가려요)
     tmp.set(c.pivotPos.x - hx * 4.8 * s - hz * 1.7 * s, c.pivotPos.y + 4.6 * s, c.pivotPos.z - hz * 4.8 * s + hx * 1.7 * s);
-    const aim = player.aim;
-    const look = want.set(c.pivotPos.x + hx * 12, c.pivotPos.y - 1, c.pivotPos.z + hz * 12);
-    if (c.aimable && aim.valid) look.lerp(aim.land, 0.8);
+    // 포신이 향한 쪽 주차장을 내려다보기 (떨어질 곳은 안 알려 줘요)
+    const look = want.set(c.pivotPos.x + hx * 24, c.pivotPos.y - 8.5, c.pivotPos.z + hz * 24);
     if (c.labelSprite) c.labelSprite.visible = false;
     const k = 1 - Math.exp(-(cannonBlend < 1 ? 4 : 12) * dt);
     cannonBlend = Math.min(1, cannonBlend + dt * 1.5);
@@ -143,11 +142,6 @@ function updateCamera(dt) {
   const flying = player.mode === 'ragdoll' && !!player.flight;
   flightZoom += ((flying ? 1 : 0) - flightZoom) * (1 - Math.exp(-(flying ? 3 : 1.5) * dt));
   if (flying && game.elapsed - cam.lastMouse > 0.8) cam.pitch += (0.8 - cam.pitch) * (1 - Math.exp(-2 * dt));
-  if (flying && player.flightLand?.valid) { // 떨어질 쪽으로 살짝 앞서 보기
-    tmp.subVectors(player.flightLand.pos, want); tmp.y = 0;
-    const L = tmp.length();
-    if (L > 0.01) want.addScaledVector(tmp, Math.min(3, L * 0.3) / L);
-  }
   focus.lerp(want, 1 - Math.exp(-(player.mode === 'ragdoll' ? 7 : player.mode === 'away' ? 4 : 14) * dt));
   dir.set(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch));
   let dist = (kart ? Math.max(cam.dist, 8.5) : cam.dist) + flightZoom * 6;
@@ -157,7 +151,7 @@ function updateCamera(dt) {
   const floor = town.heightAt(camera.position.x, camera.position.z) + 0.4;
   if (camera.position.y < floor) camera.position.y = floor;
   shake(dt, 0.5);
-  // 날 때는 살짝 아래를 봐서 겜브링은 화면 위쪽, 떨어질 곳(동그라미)은 화면 가운데
+  // 날 때는 살짝 아래를 봐서 겜브링은 화면 위쪽, 아래 차들이 화면 가운데
   camera.lookAt(tmp.set(focus.x, focus.y - 3 * flightZoom, focus.z));
 }
 

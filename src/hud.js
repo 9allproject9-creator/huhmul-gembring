@@ -103,8 +103,8 @@ export function createHud(town, player, missions) {
       else if (n?.type === 'npc') txt = n.signed ? '<kbd>E</kbd> 인사하기' : '<kbd>E</kbd> 사인해 주기 ✍️';
       else if (n?.type === 'kart') txt = '<kbd>E</kbd> 카트 타기 🏎️';
       else if (n?.type === 'driving') txt = '<kbd>E</kbd> 내리기 &nbsp; <kbd>F</kbd> 슝~ 탈출 &nbsp; <kbd>Q</kbd> 방귀 터보 &nbsp; <kbd>Space</kbd> 드리프트';
-      else if (n?.type === 'cannon') txt = n.hit ? '💥 <b>차 명중 코스!</b> &nbsp; <kbd>클릭</kbd>/<kbd>Space</kbd> 발사 &nbsp; <kbd>E</kbd> 내리기' : '<kbd>마우스</kbd>/<kbd>WASD</kbd> 조준 &nbsp; <kbd>클릭</kbd>/<kbd>Space</kbd> 발사 &nbsp; <kbd>E</kbd> 내리기';
-      else if (n?.type === 'flight') txt = '<kbd>WASD</kbd> 공중 조종 &nbsp; <kbd>Q</kbd> 방귀 추진 💨 &nbsp; 빨간 동그라미 = 차 위!';
+      else if (n?.type === 'cannon') txt = '<kbd>마우스</kbd>/<kbd>WASD</kbd> 조준 &nbsp; <kbd>클릭</kbd>/<kbd>Space</kbd> 발사 &nbsp; <kbd>E</kbd> 내리기';
+      else if (n?.type === 'flight') txt = '<kbd>WASD</kbd> 공중 조종 &nbsp; <kbd>Q</kbd> 방귀 추진 💨';
       else if (n?.type === 'ragdoll') txt = '<kbd>Space</kbd> 일어나기 &nbsp; <kbd>Q</kbd> 방귀';
       if (txt !== lastPrompt) { el.prompt.innerHTML = txt; el.prompt.classList.toggle('show', !!txt); lastPrompt = txt; }
       // 방귀 게이지
