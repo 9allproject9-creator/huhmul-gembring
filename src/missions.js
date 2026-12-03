@@ -1,25 +1,27 @@
-// 미션 10개: 진행판, 빛기둥, 완료 축하, 초대형 대포 열기
+// 미션 12개: 진행판, 빛기둥, 완료 축하, 언덕 위 초대형 대포 열기
 import { THREE, scene, game, textSprite } from './core.js';
-import { resetBowling } from './town.js';
 import { sfx } from './audio.js';
 import { toast, popup, confetti, sparkles, puff, firework } from './fx.js';
 import { on, emit } from './events.js';
 
-export const UNLOCK_AT = 7;
+export const UNLOCK_AT = 8;
 
 export function createMissions(town, player) {
-  const Z = town.zones, V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const loo = town.loos[0];
   const list = [
-    { id: 'roof', icon: '🏢', title: '분홍 타워 지붕 위에 서기', hint: '트램펄린 공원에서 통통 튀어 올라가요', color: 0xff6b9a, at: Z.roof.pos },
-    { id: 'target', icon: '🎯', title: '대포 타고 과녁 안에 떨어지기', hint: '대포 공원의 노란 동그라미로 걸어 들어가요', color: 0xff4d4d, at: town.cannons[0].zone },
-    { id: 'dive', icon: '🤿', title: '12m 다이빙대에서 공 풀장으로 풍덩', hint: '노란 경사로로 다이빙대에 올라가서 점프!', color: 0x4dabf7, at: V(-46, 12.4, -50) },
-    { id: 'banana', icon: '🍌', title: '바나나 밟고 3번 미끄러지기', goal: 3, hint: '상점가 바닥을 마구 뛰어다녀요', color: 0xffd43b, at: V(5, 0, -30) },
-    { id: 'bowling', icon: '🎳', title: '볼링핀 10개 한꺼번에 쓰러뜨리기', goal: 10, hint: '보라색 공을 밀거나 몸으로 날아가요 (초록 발판 = 다시 세우기)', color: 0x9775fa, at: V(-48, 0, 0) },
-    { id: 'kart', icon: '🏎️', title: '카트로 0.8초 넘게 날기', hint: '카트에 E로 타고 노란 점프대로 쌩!', color: 0xff922b, at: V(40, 0, -38) },
-    { id: 'sign', icon: '✍️', title: '팬 10명에게 사인해 주기', goal: 10, hint: '머리 위에 ! 있는 주민 옆에서 E', color: 0xf783ac },
-    { id: 'pad', icon: '🎮', title: '황금 게임패드 5개 모으기', goal: town.gamepads.length, hint: '아주 높은 곳, 호수 위, 숲속 나무집…', color: 0xfcc419 },
-    { id: 'tower', icon: '🕰️', title: '시계탑 꼭대기에 서기', hint: '보라색 트램펄린을 차례로 밟아요', color: 0x7950f2, at: Z.tower.pos },
-    { id: 'sky', icon: '🚀', title: '50m 높이까지 날아오르기', goal: 50, hint: '트램펄린을 계속 튀거나 제트팩을 써요', color: 0x63e6be },
+    { id: 'cannonCar', icon: '🎯', title: '대포 타고 차 터뜨리기', hint: '바로 앞 대포에 걸어 들어가서 마우스로 조준 → 클릭! (빨간 동그라미 = 차 명중)', color: 0xff4d4d },
+    { id: 'chain', icon: '💥', title: '차 5대 연쇄 폭발 (공중에서)', goal: 5, hint: '차가 터지면 위로 뻥! 공중에서 WASD로 다음 차 위에 떨어져요', color: 0xff922b, at: V(-9.6, 0, 31.8), beacon: false },
+    { id: 'lot', icon: '🚗', title: '주차장 차 24대 전부 부수기', goal: 24, hint: '대포·방귀·카트로 몽땅! (초록 발판 = 차 다시 세우기)', color: 0xfcc419, at: V(9.6, 0, 43.2), beacon: false },
+    { id: 'fartFly', icon: '💨', title: '방귀로 10m 날아오르기', hint: 'Q를 꾹 눌러 모았다가 떼면 뿌우웅! 공중에서 또 뀌면 더 높이', color: 0x94d82d },
+    { id: 'stink', icon: '🤢', title: '방귀로 주민 3명 기절시키기', goal: 3, hint: '주민 바로 옆에서 Q를 꾹 모았다가 큰 방귀!', color: 0x82c91e },
+    { id: 'balloon', icon: '🎈', title: '풍선으로 자동차 띄우기', hint: '상점가의 벌룬건을 줍고, 자동차에 풍선 3방!', color: 0xf783ac, at: town.balloonGun.pos },
+    { id: 'flush', icon: '🚽', title: '대왕 변기 하수구 여행', hint: '경사로로 올라가 변기 속에 풍덩 → E! 하수구 타고 바다로 슝~', color: 0x4dabf7, at: V(town.toilet.x, town.toilet.rimY, town.toilet.z) },
+    { id: 'costume', icon: '👕', title: '간이 화장실 옷 3번 갈아입기', goal: 3, hint: '파란 간이 화장실 문 앞에서 E', color: 0x3bc9db, at: loo ? V(loo.front.x, 0, loo.front.z) : null },
+    { id: 'fly', icon: '🪰', title: '파리 10마리 호로록', goal: 10, hint: '쓰레기통·화장실·변기 근처 윙윙 소리 나는 곳에 머리를 갖다 대요', color: 0x868e96 },
+    { id: 'goal', icon: '⚽', title: '대왕 축구공으로 골 넣기', hint: '축구장의 커다란 공을 몸으로 밀거나 차서 골대로!', color: 0x51cf66, at: town.soccer.home },
+    { id: 'shark', icon: '🦈', title: '상어한테 잡아먹히기', hint: '바다 멀리 헤엄쳐 나가서 기다려 봐요… 둥… 둥…', color: 0x339af0, at: V(-4, 0, -72) },
+    { id: 'pad', icon: '🎮', title: `황금 게임패드 ${town.gamepads.length}개 모으기`, goal: town.gamepads.length, hint: '아주 높은 곳, 섬, 지붕 위, 변기 옆…', color: 0xffd43b },
   ];
   const byId = Object.fromEntries(list.map((m) => [m.id, m]));
   for (const m of list) { m.done = false; m.progress = 0; m.hinted = false; }
@@ -27,7 +29,7 @@ export function createMissions(town, player) {
   // ── 빛기둥 ──
   const pillarGeo = new THREE.CylinderGeometry(0.55, 0.55, 90, 16, 1, true);
   for (const m of list) {
-    if (!m.at) continue;
+    if (!m.at || m.beacon === false) continue;
     const pillar = new THREE.Mesh(pillarGeo, new THREE.MeshBasicMaterial({ color: m.color, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
     pillar.position.set(m.at.x, m.at.y + 45, m.at.z);
     const icon = textSprite(m.icon, { size: 64, pad: 16, bg: 'rgba(255,255,255,0.9)', radius: 50, depthTest: false, renderOrder: 12 }, 1.1);
@@ -51,13 +53,13 @@ export function createMissions(town, player) {
   }
 
   const api = {
-    list, doneCount: 0,
+    list, doneCount: 0, unlockAt: UNLOCK_AT,
     complete(id) {
       const m = byId[id];
       if (!m || m.done) return;
       m.done = true; m.progress = m.goal ?? 1;
       api.doneCount++;
-      if (m.beacon) { scene.remove(m.beacon.pillar, m.beacon.icon); }
+      if (m.beacon) scene.remove(m.beacon.pillar, m.beacon.icon);
       const c = player.center(new THREE.Vector3());
       confetti(c, 90, 7);
       sparkles(c, 24, 0xffe066, 6);
@@ -70,7 +72,7 @@ export function createMissions(town, player) {
       render();
       emit('missionDone', m, api.doneCount);
       if (api.doneCount === UNLOCK_AT) setTimeout(unlockFinal, 2200);
-      else if (api.doneCount === list.length) setTimeout(() => toast('🏆 <b>미션 10개 전부 완료!</b> 진짜 겜브링 장인!', 4200), 3600);
+      else if (api.doneCount === list.length) setTimeout(() => toast(`🏆 <b>미션 ${list.length}개 전부 완료!</b> 진짜 겜브링 장인!`, 4200), 3600);
     },
     progress(id, value) {
       const m = byId[id];
@@ -97,58 +99,39 @@ export function createMissions(town, player) {
     finalBeacon = pillar;
     for (let i = 0; i < 4; i++) setTimeout(() => firework(new THREE.Vector3(fc.zone.x + (Math.random() - 0.5) * 20, fc.zone.y + 25 + Math.random() * 10, fc.zone.z - 10), undefined, 90, 1.2), i * 300);
     sfx.unlock();
-    toast('🔓 <b>언덕 위 초대형 대포가 열렸어요!</b><br>남쪽 언덕 꼭대기 보라색 빛기둥으로 가요!', 5200);
+    toast('🔓 <b>언덕 위 초대형 대포가 열렸어요!</b><br>주차장 너머 언덕 꼭대기, 보라색 빛기둥으로 가요!', 5200);
     emit('unlock');
   }
 
   // ── 이벤트로 깨는 미션 ──
-  let slips = 0;
-  on('slip', () => { slips++; api.progress('banana', slips); });
-  on('ballDive', () => api.complete('dive'));
-  on('flightLanded', (d) => {
-    if (d.from !== 'park') return;
-    const t = Z.target, dist = Math.hypot(d.x - t.x, d.z - t.z);
-    if (dist < t.r) { if (dist < 1.4) popup('정중앙!!', '#ffd43b'); api.complete('target'); }
-    else if (dist < t.r + 7) popup('아깝다!');
-  });
-  on('kartAir', (t) => { if (t >= 0.8) api.complete('kart'); });
-  on('sign', (n) => api.progress('sign', n));
+  let stinks = 0, costumes = 0;
+  on('carHit', (d) => { if (d.from === 'cannon') api.complete('cannonCar'); });
+  on('chain', (n) => { if (n >= 2) api.progress('chain', n); });
+  on('lotCount', (destroyed) => api.progress('lot', destroyed));
+  on('fartHigh', () => api.complete('fartFly'));
+  on('stinkFaint', () => { stinks++; api.progress('stink', stinks); });
+  on('carFloat', () => api.complete('balloon'));
+  on('flushed', (d) => { if (d.player) api.complete('flush'); });
+  on('costume', () => { costumes++; api.progress('costume', costumes); });
+  on('fly', (n) => api.progress('fly', n));
+  on('goal', () => api.complete('goal'));
+  on('sharkEat', (d) => { if (d.who === 'player') api.complete('shark'); });
   on('gamepad', (n) => api.progress('pad', n));
 
-  // ── 매 물리 칸: 위치로 깨는 미션 ──
+  // ── 처음 근처에 오면 힌트 ──
   const c = new THREE.Vector3();
-  let padCd = 0, lastDown = 0;
-  const inZone = (z, p, feet) => p.x > z.minX && p.x < z.maxX && p.z > z.minZ && p.z < z.maxZ && feet > z.minY && feet < z.minY + 3;
+  let hintCd = 0;
   api.step = (dt) => {
     if (!game.started || player.mode === 'ending') return;
+    hintCd -= dt;
+    if (hintCd > 0) return;
     player.center(c);
-    const standing = player.mode === 'walk' || player.mode === 'ragdoll';
-    if (standing) {
-      const feet = player.feetY();
-      if (!byId.roof.done && inZone(Z.roof, c, feet)) api.complete('roof');
-      if (!byId.tower.done && inZone(Z.tower, c, feet)) api.complete('tower');
-    }
-    api.progress('sky', Math.floor(game.maxHeight));
-    // 볼링
-    const b = town.bowling;
-    if (b.downCount > lastDown && b.downCount === 10 && !byId.bowling.done) popup('스트라이크!!', '#b197fc');
-    lastDown = b.downCount;
-    api.progress('bowling', b.downCount);
-    padCd -= dt;
-    if (padCd <= 0 && player.mode === 'walk' && (c.x - b.pad.x) ** 2 + (c.z - b.pad.z) ** 2 < 1.3 * 1.3 && c.y < 2) {
-      padCd = 3;
-      resetBowling(b);
-      puff(new THREE.Vector3(-47, 0.5, 0), 14);
-      popup('핀 다시 세우기!');
-      sfx.pop();
-    }
-    // 처음 근처에 오면 힌트
     for (const m of list) {
       if (m.done || m.hinted || !m.at) continue;
-      if ((c.x - m.at.x) ** 2 + (c.z - m.at.z) ** 2 < 14 * 14) { m.hinted = true; toast(`${m.icon} <b>${m.title}</b><br><small>${m.hint}</small>`, 3800); break; }
+      if ((c.x - m.at.x) ** 2 + (c.z - m.at.z) ** 2 < 12 * 12) { m.hinted = true; hintCd = 6; toast(`${m.icon} <b>${m.title}</b><br><small>${m.hint}</small>`, 3800); break; }
     }
   };
-  api.frame = (dt) => {
+  api.frame = () => {
     const t = performance.now() / 1000;
     for (const m of list) if (m.beacon && !m.done) { m.beacon.icon.position.y = m.at.y + 4.2 + Math.sin(t * 2 + m.at.x) * 0.25; m.beacon.pillar.material.opacity = 0.16 + Math.sin(t * 3 + m.at.z) * 0.05; }
     if (finalBeacon) finalBeacon.material.opacity = 0.25 + Math.sin(t * 4) * 0.08;

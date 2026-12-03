@@ -10,6 +10,141 @@ const TORSO_Y = 0.25;
 // 겜브링 기본 옷차림
 export const GAMBRING_LOOK = { skin: 0xffd6ae, top: 0xff7a2f, topDark: 0xe0601a, pants: 0x34428a, shoe: 0x2b2b2b, hat: 'cap', hatColor: 0x2f80ed, hood: true };
 
+// ── 간이 화장실에서 나오는 옷 (머리 위 소품 + 망토) ──
+const sh = (m) => { m.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } }); return m; };
+const G = (...ms) => { const g = new THREE.Group(); g.add(...ms); return g; };
+const at = (m, x, y, z, rx = 0, ry = 0, rz = 0) => { m.position.set(x, y, z); m.rotation.set(rx, ry, rz); return m; };
+const halfSphere = (r, k = 0.5) => new THREE.SphereGeometry(r, 24, 12, 0, Math.PI * 2, 0, Math.PI * k);
+export const COSTUMES = {
+  cap: { name: '겜브링 모자' },
+  crown: {
+    name: '황금 왕관', build: () => {
+      const gold = new THREE.MeshStandardMaterial({ color: 0xffc23d, metalness: 1, roughness: 0.25 });
+      const ring = at(new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.25, 0.16, 24, 1, true), gold), 0, 0.68, 0);
+      ring.material.side = THREE.DoubleSide;
+      const g = G(ring);
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; g.add(at(new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.17, 6), gold), Math.sin(a) * 0.26, 0.84, Math.cos(a) * 0.26)); }
+      [[0, 0xe03131], [1.05, 0x1c7ed6], [-1.05, 0x2f9e44]].forEach(([a, c]) => g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), mat(c, { roughness: 0.15 })), Math.sin(a) * 0.27, 0.68, Math.cos(a) * 0.27)));
+      g.rotation.z = 0.12;
+      return g;
+    },
+  },
+  pirate: {
+    name: '해적 모자', build: () => {
+      const black = mat(0x1d1d1f, { roughness: 0.7 });
+      const brim = at(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 3), black), 0, 0.62, -0.02, 0, Math.PI, 0);
+      const top = at(new THREE.Mesh(halfSphere(0.3), black), 0, 0.62, 0);
+      top.scale.y = 0.9;
+      const skull = at(new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), mat(0xffffff)), 0, 0.78, 0.25);
+      const bone = at(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.025, 0.02), mat(0xffffff)), 0, 0.72, 0.27, 0, 0, 0.6);
+      const bone2 = at(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.025, 0.02), mat(0xffffff)), 0, 0.72, 0.27, 0, 0, -0.6);
+      return G(brim, top, skull, bone, bone2);
+    },
+  },
+  police: {
+    name: '경찰 모자', build: () => {
+      const navy = mat(0x1f2a5a, { roughness: 0.6 });
+      const crown = at(new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.31, 0.2, 24), navy), 0, 0.72, -0.02, -0.1);
+      const band = at(new THREE.Mesh(new THREE.CylinderGeometry(0.315, 0.315, 0.07, 24), mat(0x111111)), 0, 0.64, -0.01, -0.1);
+      const visor = at(new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.03, 24, 1, false, -Math.PI / 2, Math.PI), mat(0x111111, { roughness: 0.3 })), 0, 0.6, 0.12, 0.25);
+      const badge = at(new THREE.Mesh(new THREE.CircleGeometry(0.07, 6), new THREE.MeshStandardMaterial({ color: 0xffd43b, metalness: 0.9, roughness: 0.3 })), 0, 0.73, 0.33, -0.25);
+      return G(crown, band, visor, badge);
+    },
+  },
+  fire: {
+    name: '소방관 헬멧', build: () => {
+      const red = mat(0xe03131, { roughness: 0.35 });
+      const dome = at(new THREE.Mesh(halfSphere(0.4), red), 0, 0.5, 0);
+      const brim = at(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.03, 28), red), 0, 0.51, -0.06);
+      brim.scale.z = 1.2;
+      const ridge = at(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.62), red), 0, 0.88, 0);
+      const shield = at(new THREE.Mesh(new THREE.CircleGeometry(0.11, 18), mat(0xffd43b)), 0, 0.75, 0.37, -0.45);
+      return G(dome, brim, ridge, shield);
+    },
+  },
+  astro: {
+    name: '우주 헬멧', build: () => {
+      const glass = new THREE.MeshStandardMaterial({ color: 0xbfe6ff, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.28, depthWrite: false });
+      const bubble = at(new THREE.Mesh(new THREE.SphereGeometry(0.56, 28, 20), glass), 0, 0.33, 0);
+      bubble.castShadow = false;
+      const collar = at(new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.08, 10, 26), mat(0xf1f3f5, { roughness: 0.5 })), 0, -0.07, 0, Math.PI / 2);
+      const ant = at(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.3, 6), mat(0xadb5bd)), 0.25, 0.95, -0.1, 0, 0, -0.3);
+      const tip = at(new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), new THREE.MeshStandardMaterial({ color: 0xff6b6b, emissive: 0xff2020, emissiveIntensity: 0.8 })), 0.3, 1.09, -0.1);
+      const g = G(bubble, collar, ant, tip);
+      sh(g); bubble.castShadow = false;
+      return g;
+    },
+  },
+  wizard: {
+    name: '마법사 모자', build: () => {
+      const purple = mat(0x6741d9, { roughness: 0.7 });
+      const cone = at(new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.85, 22), purple), 0, 1.04, -0.05, -0.2);
+      const brim = at(new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.03, 28), purple), 0, 0.62, 0);
+      const g = G(cone, brim);
+      for (let i = 0; i < 4; i++) g.add(at(new THREE.Mesh(new THREE.OctahedronGeometry(0.05, 0), new THREE.MeshBasicMaterial({ color: 0xffe066 })), Math.sin(i * 1.7) * 0.2, 0.8 + i * 0.13, 0.2 - i * 0.06));
+      return g;
+    },
+  },
+  chef: {
+    name: '요리사 모자', build: () => {
+      const white = mat(0xffffff, { roughness: 0.9 });
+      const band = at(new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.22, 22), white), 0, 0.72, 0);
+      const g = G(band);
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10), white), Math.sin(a) * 0.17, 0.95, Math.cos(a) * 0.17)); }
+      g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), white), 0, 1.05, 0));
+      return g;
+    },
+  },
+  banana: {
+    name: '바나나 모자', build: () => {
+      const b = at(new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.1, 10, 22, Math.PI * 0.95), mat(0xffd93d, { roughness: 0.5 })), 0, 0.45, 0, 0, Math.PI / 2, 0.08);
+      const tip = at(new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), mat(0x5c3d1e)), 0, 0.45, -0.33);
+      return G(b, tip);
+    },
+  },
+  cone: {
+    name: '고깔 모자', build: () => {
+      const org = mat(0xff6b00, { roughness: 0.5 });
+      const cone = at(new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.72, 20), org), 0, 1.02, 0);
+      const stripe = at(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.1, 20), mat(0xffffff)), 0, 1.04, 0);
+      const base = at(new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.05, 0.52), org), 0, 0.66, 0);
+      return G(cone, stripe, base);
+    },
+  },
+  party: {
+    name: '파티 선글라스', build: () => {
+      const hat = at(new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.45, 16), mat(0xf06595, { roughness: 0.5 })), 0.08, 0.9, 0, 0, 0, -0.25);
+      const pom = at(new THREE.Mesh(new THREE.IcosahedronGeometry(0.06, 1), mat(0xffe066)), 0.14, 1.13, 0);
+      const dark = mat(0x111111, { roughness: 0.15, metalness: 0.4 });
+      const l = at(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 18), dark), 0.13, 0.38, 0.36, Math.PI / 2);
+      const r = at(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 18), dark), -0.13, 0.38, 0.36, Math.PI / 2);
+      const bridge = at(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.02, 0.02), dark), 0, 0.4, 0.37);
+      return G(hat, pom, l, r, bridge);
+    },
+  },
+  tophat: {
+    name: '신사 콧수염', build: () => {
+      const black = mat(0x1a1a1a, { roughness: 0.5 });
+      const tube = at(new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.5, 22), black), 0, 0.93, 0);
+      const brim = at(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.03, 26), black), 0, 0.68, 0);
+      const band = at(new THREE.Mesh(new THREE.CylinderGeometry(0.255, 0.255, 0.08, 22), mat(0xc92a2a)), 0, 0.73, 0);
+      const brown = mat(0x4a2c17, { roughness: 0.8 });
+      const ml = at(new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.025, 6, 12, Math.PI), brown), 0.07, 0.24, 0.37, 0, 0, Math.PI);
+      const mr = at(new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.025, 6, 12, Math.PI), brown), -0.07, 0.24, 0.37, 0, 0, Math.PI);
+      const mono = at(new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.012, 6, 18), new THREE.MeshStandardMaterial({ color: 0xffd43b, metalness: 0.9, roughness: 0.2 })), -0.13, 0.37, 0.35);
+      return G(tube, brim, band, ml, mr, mono);
+    },
+  },
+  hero: {
+    name: '슈퍼 망토', keepHat: true, cape: true, build: () => {
+      const mask = at(new THREE.Mesh(new THREE.TorusGeometry(0.352, 0.045, 8, 32), mat(0x111111)), 0, 0.38, 0, Math.PI / 2);
+      mask.scale.set(1, 1, 1.4);
+      return G(mask);
+    },
+  },
+};
+export const COSTUME_KEYS = Object.keys(COSTUMES);
+
 // 마디별 스프링 [단단함, 감쇠] — 윗마디는 적당히, 아랫마디는 흐물흐물
 const JOINTS = {
   armL: { k: 620, d: 28, side: 1, lower: false }, armR: { k: 620, d: 28, side: -1, lower: false },
@@ -207,6 +342,7 @@ export class Character {
 
   buildHat(head, o, M) {
     const hc = o.hatColor;
+    this.hatParts = [];
     if (o.hat === 'cap') {
       const cap = new THREE.Mesh(new THREE.SphereGeometry(0.378, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), M(hc, { roughness: 0.7 }));
       cap.position.set(0, 0.38, 0); cap.rotation.x = -0.12;
@@ -217,6 +353,7 @@ export class Character {
       const badge = new THREE.Mesh(new THREE.CircleGeometry(0.08, 18), M(0xffd43b));
       badge.position.set(0, 0.56, 0.33); badge.rotation.x = -0.35;
       head.add(cap, visor, btn, badge);
+      this.hatParts.push(cap, visor, btn, badge);
     } else if (o.hat === 'beanie') {
       const b = new THREE.Mesh(new THREE.SphereGeometry(0.385, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), M(hc, { roughness: 0.95 }));
       b.position.set(0, 0.35, 0);
@@ -225,6 +362,7 @@ export class Character {
       const pom = new THREE.Mesh(new THREE.IcosahedronGeometry(0.09, 1), M(0xffffff, { roughness: 1 }));
       pom.position.y = 0.76;
       head.add(b, band, pom);
+      this.hatParts.push(b, band, pom);
     } else if (o.hat === 'hair' || o.hat === 'pigtails') {
       const hair = new THREE.Mesh(new THREE.SphereGeometry(0.378, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), M(o.hair, { roughness: 0.8 }));
       hair.position.set(0, 0.35, -0.02); hair.rotation.x = -0.25;
@@ -368,6 +506,23 @@ export class Character {
         head.rotation.set(-0.3, 0, 0);
         break;
       }
+      case 'aim': { // 벌룬건 겨누기
+        T('armR', -1.45, -0.12); T('foreR', -0.15, 0);
+        T('armL', 0.1, 0.35); T('foreL', -0.3, 0);
+        T('legL', 0, 0.06); T('legR', 0, -0.06); T('shinL', 0.06, 0); T('shinR', 0.06, 0);
+        head.rotation.set(a.hx, 0, a.hz);
+        break;
+      }
+      case 'strain': { // 방귀 모으는 중: 엉거주춤 힘주기
+        const sh = Math.sin(t * 55) * 0.035;
+        T('legL', -0.55, 0.32); T('legR', -0.55, -0.32);
+        T('shinL', 0.95, 0); T('shinR', 0.95, 0);
+        T('armL', -0.5, 0.75); T('armR', -0.5, -0.75);
+        T('foreL', -1.4, 0); T('foreR', -1.4, 0);
+        lean = 0.35; bob = -0.13; sway = sh;
+        head.rotation.set(0.2 + sh, 0, sh * 2);
+        break;
+      }
       case 'statue': {
         snap = true;
         T('armL', 0, 2.5); T('foreL', 0, 0.35);
@@ -420,8 +575,32 @@ export class Character {
     torso.position.y = TORSO_Y + bob;
     a.sqv += (-a.sq * 220 - a.sqv * 11) * dt; a.sq += a.sqv * dt;
     this.root.scale.set(1 - a.sq * 0.5, 1 + a.sq, 1 - a.sq * 0.5);
+    if (this.cape) this.flapCape(dt, speed + Math.abs(v.y) * 0.5);
   }
   squash(amount) { this.a.sq = amount; this.a.sqv = 0; }
+
+  // 옷 갈아입기 (간이 화장실)
+  setCostume(key) {
+    const def = COSTUMES[key] ?? COSTUMES.cap;
+    if (this.acc) { this.head.remove(this.acc); this.acc = null; }
+    if (this.cape) { this.torso.remove(this.cape); this.cape = null; }
+    const keep = key === 'cap' || !!def.keepHat;
+    for (const m of this.hatParts ?? []) m.visible = keep;
+    if (def.build) { this.acc = sh(def.build()); this.head.add(this.acc); }
+    if (def.cape) {
+      const geo = new THREE.PlaneGeometry(0.66, 1.0, 4, 6).translate(0, -0.5, 0);
+      this.cape = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xe03131, roughness: 0.7, side: THREE.DoubleSide }));
+      this.cape.position.set(0, 0.36, -0.3);
+      this.cape.rotation.x = 0.2;
+      this.cape.castShadow = true;
+      this.torso.add(this.cape);
+    }
+    this.costume = key;
+  }
+  flapCape(dt, speed) {
+    const want = 0.18 + Math.min(speed * 0.1, 1.25) + Math.sin(this.a.t * 15) * 0.07 * Math.min(speed, 5) / 5;
+    this.cape.rotation.x += (want - this.cape.rotation.x) * Math.min(1, dt * 10);
+  }
 
   // ── 래그돌 (10마디) ──
   startRagdoll(baseVel, spin) {

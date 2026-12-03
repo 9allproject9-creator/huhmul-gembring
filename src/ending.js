@@ -155,7 +155,10 @@ export function createEnding(town, player, missions) {
       const fmt = (s) => `${Math.floor(s / 60)}분 ${String(Math.floor(s % 60)).padStart(2, '0')}초`;
       $('creditStats').innerHTML = [
         ['⏱️', '플레이 시간', fmt(game.elapsed)],
-        ['🫠', '흐물흐물 털썩', `${game.flops}번`],
+        ['💥', '터뜨린 차', `${game.explosions ?? 0}대`],
+        ['🔥', '최고 연쇄 폭발', `${game.cars?.chain.best ?? 0}연쇄`],
+        ['💨', '뀐 방귀', `${game.farts ?? 0}번`],
+        ['🪰', '호로록 먹은 파리', `${game.flies ?? 0}마리`],
         ['🚀', '최고 높이', `${Math.floor(game.maxHeight)}m`],
         ['✅', '미션', `${missions.doneCount} / ${missions.list.length}`],
         ['✍️', '사인해 준 팬', `${game.signed}명`],

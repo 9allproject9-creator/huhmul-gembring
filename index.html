@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>흐물흐물 겜브링 · 겜브링 마을 대소동</title>
+<title>흐물흐물 겜브링 · 겜브링 마을 대난장</title>
 <style>
   :root { --ink: #3a1d00; --orange: #ff7a2f; --orange-d: #c4561a; --cream: #fffaf0; --font: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd3ff; font-family: var(--font); }
@@ -40,10 +40,29 @@
   #prompt { left: 50%; bottom: 74px; transform: translate(-50%, 20px); opacity: 0; background: #fffffff0; color: var(--ink); border: 3px solid var(--ink); border-radius: 999px; padding: 8px 18px; font-size: 16px; font-weight: 900; box-shadow: 0 4px 0 var(--ink); transition: transform .2s, opacity .2s; white-space: nowrap; }
   #prompt.show { transform: translate(-50%, 0); opacity: 1; }
   kbd { display: inline-block; min-width: 18px; padding: 1px 7px; margin: 0 2px; border-radius: 7px; background: var(--orange); color: #fff; border: 2px solid var(--ink); font-family: inherit; font-size: 14px; text-align: center; box-shadow: 0 2px 0 var(--ink); }
-  #fuel { left: 50%; bottom: 128px; transform: translateX(-50%); width: 220px; height: 16px; border: 3px solid var(--ink); border-radius: 999px; background: #fff; overflow: hidden; opacity: 0; transition: opacity .3s; }
+  #fuel { left: 50%; bottom: 150px; transform: translateX(-50%); width: 220px; height: 16px; border: 3px solid var(--ink); border-radius: 999px; background: #fff; overflow: hidden; opacity: 0; transition: opacity .3s; }
   #fuel.show { opacity: 1; }
   #fuel i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff6b6b, #ffd43b); }
   #fuel span { position: absolute; inset: 0; text-align: center; font-size: 11px; font-weight: 900; line-height: 16px; color: var(--ink); }
+
+  /* 방귀 게이지 */
+  #gas { left: 50%; bottom: 118px; transform: translateX(-50%); width: 250px; height: 20px; border: 3px solid var(--ink); border-radius: 999px; background: #fff; overflow: hidden; opacity: 0; transition: opacity .3s; box-shadow: 0 3px 0 var(--ink); }
+  #gas.show { opacity: 1; }
+  #gas i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: linear-gradient(90deg, #74b816, #c0eb75); transition: width .1s; }
+  #gas em { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: repeating-linear-gradient(45deg, #f08c00 0 6px, #ffd43b 6px 12px); opacity: .9; }
+  #gas.super i { background: linear-gradient(90deg, #f76707, #ffd43b, #94d82d, #ffd43b, #f76707); background-size: 200% 100%; animation: superGas .7s linear infinite; }
+  #gas.charging { animation: shakeX .12s linear infinite; }
+  #gas span { position: absolute; inset: 0; text-align: center; font-size: 12px; font-weight: 900; line-height: 20px; color: var(--ink); text-shadow: 0 0 3px #fff; }
+  @keyframes superGas { to { background-position: 200% 0; } }
+  @keyframes shakeX { 0%, 100% { transform: translateX(-50%); } 25% { transform: translateX(calc(-50% - 2px)); } 75% { transform: translateX(calc(-50% + 2px)); } }
+  /* 주차장 남은 차 · 벌룬건 */
+  #lotBadge { top: 150px; left: 14px; background: var(--cream); border: 4px solid var(--ink); border-radius: 999px; padding: 4px 14px; font-size: 15px; font-weight: 900; color: var(--ink); box-shadow: 0 4px 0 var(--ink); }
+  #lotBadge b { color: #e03131; font-size: 17px; }
+  #lotBadge.done { background: #8ce99a; }
+  #lotBadge.bump { animation: bump .35s ease-out; }
+  @keyframes bump { 40% { transform: scale(1.18) rotate(-3deg); } }
+  #balloonInd { right: 14px; bottom: 14px; background: #fff0f6; border: 3px solid var(--ink); border-radius: 999px; padding: 4px 12px; font-size: 14px; font-weight: 900; color: var(--ink); box-shadow: 0 3px 0 var(--ink); opacity: 0; transition: opacity .3s; }
+  #balloonInd.show { opacity: 1; }
 
   /* 도움말 */
   #helpHint { left: 14px; bottom: 14px; font-size: 13px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px #000a; }
@@ -97,30 +116,45 @@
   #credits button { flex: 1; font-family: inherit; font-size: 18px; font-weight: 900; padding: 10px 0; border-radius: 999px; border: 4px solid var(--ink); box-shadow: 0 5px 0 var(--ink); cursor: pointer; color: #fff; background: var(--orange); }
   #credits button.alt { background: #4dabf7; }
   #credits button:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
+  /* 작은 창: 오른쪽 판을 줄여서 가운데 안내 문구랑 안 겹치게 */
+  @media (max-width: 1000px), (max-height: 600px) {
+    #side { width: 214px; gap: 8px; }
+    #mapWrap { width: 140px; height: 140px; }
+    #missionList { max-height: calc(100vh - 320px); overflow-y: auto; }
+    #missionList li { padding: 2px 8px; font-size: 12px; }
+    #missions h3 { font-size: 14px; padding: 5px 10px; }
+    #prompt { font-size: 14px; bottom: 64px; padding: 6px 14px; }
+  }
 </style>
 </head>
 <body>
 <div id="hud" class="ui">
   <div class="logo">흐물흐물 겜브링</div>
   <div class="stats">
-    <span>🫠 털썩 <b id="statFlops">0</b></span><span>🚀 최고 <b id="statHeight">0</b>m</span>
-    <span>✍️ 사인 <b id="statSign">0</b></span><span>🎮 패드 <b id="statPad">0</b>/5</span>
-    <span>⏱️ <b id="statTime">0:00</b></span>
+    <span>💥 폭발 <b id="statBoom">0</b></span><span>🔥 최고 연쇄 <b id="statChain">0</b></span>
+    <span>💨 방귀 <b id="statFart">0</b></span><span>🪰 파리 <b id="statFly">0</b></span>
+    <span>🎮 패드 <b id="statPad">0</b></span><span>⏱️ <b id="statTime">0:00</b></span>
   </div>
 </div>
 <div id="side" class="ui">
   <div id="mapWrap"><canvas id="minimap" width="380" height="380"></canvas><div class="n">북 ▲</div></div>
-  <div id="missions"><h3><span>📋 미션</span><small><span id="missionCount">0/10</span> · Tab 접기</small></h3><ul id="missionList"></ul></div>
+  <div id="missions"><h3><span>📋 미션</span><small><span id="missionCount">0/12</span> · Tab 접기</small></h3><ul id="missionList"></ul></div>
 </div>
 <div id="prompt" class="ui"></div>
 <div id="fuel" class="ui"><i id="fuelBar"></i><span>제트팩</span></div>
+<div id="gas" class="ui"><i id="gasBar"></i><em id="gasCharge"></em><span id="gasLabel">💨 방귀</span></div>
+<div id="lotBadge" class="ui">🚗 주차장 폭파 <b id="lotN">0/24</b></div>
+<div id="balloonInd" class="ui">🎈 벌룬건 <kbd>클릭</kbd> 또는 <kbd>G</kbd></div>
 <div id="helpHint" class="ui">H 도움말 · M 음악</div>
 <div id="help" class="ui">
-  <b>WASD</b> 이동 &nbsp; <b>Shift</b> 달리기<br>
+  <b>WASD</b> 이동 (날 때: 공중 조종) &nbsp; <b>Shift</b> 달리기<br>
   <b>Space</b> 점프 (제트팩: 공중에서 꾹)<br>
-  <b>F</b> 일부러 흐물 &nbsp; <b>E</b> 사인·카트 타기<br>
-  <b>R</b> 처음 자리로 (카트: 똑바로)<br>
-  <b>마우스</b> 시점 · 휠 줌 &nbsp; <b>Tab</b> 미션판
+  <b>Q</b> 방귀! 톡 = 뿡, 꾹 눌렀다 떼면 = 뿌우웅 슝~<br>
+  <b>대포</b> 걸어 들어가기 → 마우스 조준 → 클릭/Space 발사<br>
+  <b>클릭/G</b> 벌룬건 (주운 다음) &nbsp; <b>F</b> 일부러 흐물<br>
+  <b>E</b> 사인·카트·화장실·변기 물 내리기<br>
+  <b>R</b> 처음 자리로 (카트: 똑바로) &nbsp; <b>Tab</b> 미션판<br>
+  <b>마우스</b> 시점 · 휠 줌
 </div>
 <div id="popup"></div>
 <div id="toast"></div>
@@ -139,10 +173,10 @@
 <div id="start" class="loading">
   <div class="tag">겜브링님을 위한 팬게임</div>
   <h1>흐물흐물 겜브링</h1>
-  <h2>겜브링 마을 대소동!</h2>
-  <div class="goals"><span>🏢 트램펄린 타워</span><span>🎯 대포 발사</span><span>🏎️ 카트 점프</span><span>🎳 대왕 볼링</span><span>✍️ 팬 사인회</span><span>🚀 초대형 대포 엔딩</span></div>
+  <h2>겜브링 마을 대난장!</h2>
+  <div class="goals"><span>🎯 대포 타고 슝~</span><span>💥 자동차 연쇄 폭발</span><span>🚗 주차장 24대 전멸</span><span>💨 방귀 추진 비행</span><span>🎈 풍선총</span><span>🚽 대왕 변기 하수구 여행</span><span>🦈 바다 상어</span><span>🪰 파리 호로록</span><span>🚀 초대형 대포 엔딩</span></div>
   <div class="click" id="startLabel">마을 짓는 중…</div>
-  <div class="keys">WASD 이동 · Space 점프 · F 흐물 · E 사인/카트 · 마우스 시점</div>
+  <div class="keys">WASD 이동 · Space 점프 · <b>Q 방귀</b> · 클릭 대포 발사/풍선 · E 타기/사인 · F 흐물 · 마우스 시점</div>
 </div>
 
 <script type="importmap">

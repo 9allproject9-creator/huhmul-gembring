@@ -74,7 +74,78 @@ export const sfx = {
     lastStep = a.currentTime;
     noise(0.06, 0.06 + Math.min(speed, 10) * 0.006, 900, 'bandpass', 0, 1.2);
   },
+  // 쾅!! (자동차·드럼통)
+  explode: (big = 1) => {
+    const a = audio(); if (!a) return;
+    if (a.currentTime - lastBoom < 0.05) return;
+    lastBoom = a.currentTime;
+    noise(1.6 * big, Math.min(1, 0.9 * big), 520, 'lowpass', 0, 0.8);
+    noise(0.35, 0.55, 2600, 'bandpass', 0, 0.6);
+    tone('sine', 80, 22, 1.1 * big, 0.7);
+    tone('square', 120, 30, 0.3, 0.12);
+    noise(1.4, 0.28, 180, 'lowpass', 0.18, 0.7);
+  },
+  // 뿡~ (power 0~1)
+  fart: (power = 0.4) => {
+    const a = audio(); if (!a) return;
+    const t = a.currentTime, dur = 0.2 + power * 0.75 + Math.random() * 0.15;
+    const o = a.createOscillator(), lfo = a.createOscillator(), lg = a.createGain(), f = a.createBiquadFilter(), g = a.createGain();
+    const f0 = 62 + Math.random() * 70 + (1 - power) * 35;
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f0 * (1.1 + Math.random() * 0.2), t);
+    o.frequency.linearRampToValueAtTime(f0 * (0.55 + Math.random() * 0.3), t + dur);
+    lfo.type = Math.random() < 0.5 ? 'square' : 'triangle';
+    lfo.frequency.setValueAtTime(14 + Math.random() * 18, t);
+    lfo.frequency.linearRampToValueAtTime(8 + Math.random() * 10, t + dur);
+    lg.gain.value = f0 * (0.3 + Math.random() * 0.25);
+    lfo.connect(lg).connect(o.frequency);
+    f.type = 'lowpass'; f.frequency.value = 520 + power * 520; f.Q.value = 4;
+    const v = 0.3 + power * 0.28;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(v, t + 0.015);
+    g.gain.setValueAtTime(v * 0.85, t + dur * 0.75);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(f).connect(g).connect(sfxBus);
+    o.start(t); lfo.start(t); o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+    noise(dur * 0.7, 0.12 + power * 0.1, 320, 'bandpass', 0, 1.8);
+  },
+  // 쏴아아~ 꾸르륵 (변기 물 내리기)
+  flush: () => {
+    const a = audio(); if (!a) return;
+    const t = a.currentTime;
+    const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    src.buffer = getNoise(a);
+    f.type = 'bandpass'; f.Q.value = 0.9;
+    f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(1900, t + 0.6); f.frequency.exponentialRampToValueAtTime(300, t + 1.7);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.65, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.9);
+    src.connect(f).connect(g).connect(sfxBus);
+    src.start(t, Math.random()); src.stop(t + 2);
+    for (let i = 0; i < 7; i++) { const f0 = 180 + Math.random() * 360; tone('sine', f0, f0 * 1.9, 0.09, 0.08, 0.7 + i * 0.13); }
+  },
+  chomp: () => { tone('square', 260, 70, 0.14, 0.12); noise(0.12, 0.5, 1400, 'bandpass'); tone('square', 200, 60, 0.12, 0.1, 0.13); noise(0.1, 0.4, 1100, 'bandpass', 0.13); },
+  balloonShoot: () => { tone('sine', 320, 980, 0.16, 0.1); noise(0.12, 0.2, 1500, 'bandpass'); },
+  balloonPop: () => { noise(0.07, 0.7, 3200, 'highpass'); tone('square', 900, 200, 0.06, 0.05); },
+  balloonTie: () => { tone('triangle', 700, 1200, 0.1, 0.07); tone('triangle', 900, 1500, 0.1, 0.06, 0.08); },
+  kick: () => { noise(0.15, 0.5, 700); tone('sine', 220, 70, 0.18, 0.3); },
+  door: () => { tone('triangle', 260, 420, 0.25, 0.06); noise(0.1, 0.25, 600, 'bandpass', 0.22); },
+  // 호로록 (파리 냠)
+  slurp: () => { tone('sine', 260, 1300, 0.11, 0.12); tone('sine', 420, 1800, 0.13, 0.1, 0.1); noise(0.22, 0.12, 2400, 'bandpass', 0.02, 2); },
+  // 둥둥… (상어 다가옴)
+  shark: () => { tone('sawtooth', 82, 78, 0.35, 0.14); tone('sawtooth', 87, 83, 0.35, 0.14, 0.42); },
+  buzz: () => { tone('sawtooth', 210, 240, 0.25, 0.012); tone('sawtooth', 230, 205, 0.2, 0.01, 0.12); },
+  goal: () => {
+    const a = audio(); if (!a) return;
+    const t = a.currentTime;
+    const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    src.buffer = getNoise(a); src.loop = true;
+    f.type = 'bandpass'; f.frequency.value = 1100; f.Q.value = 0.6;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.35, t + 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6);
+    src.connect(f).connect(g).connect(sfxBus);
+    src.start(t); src.stop(t + 2.7);
+    [523, 659, 784, 1047, 784, 1047].forEach((fq, i) => tone('square', fq, fq, 0.14, 0.06, i * 0.12));
+  },
 };
+let lastBoom = 0;
 
 // ── 계속 나는 소리 (카트 엔진, 제트팩) ──
 let engine = null, jet = null;
