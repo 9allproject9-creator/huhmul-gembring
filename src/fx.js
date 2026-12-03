@@ -195,7 +195,7 @@ export function updateFx(dt) {
 export const fxCount = () => parts.length;
 
 // ── 화면 글자 ──
-const popupEl = document.getElementById('popup');
+const popupEl = document.getElementById('popup') ?? document.createElement('div');
 let popupTimer = 0;
 export function popup(text, color) {
   popupEl.textContent = text;
@@ -206,7 +206,7 @@ export function popup(text, color) {
   clearTimeout(popupTimer);
   popupTimer = setTimeout(() => popupEl.classList.remove('show'), 1000);
 }
-const toastEl = document.getElementById('toast');
+const toastEl = document.getElementById('toast') ?? document.createElement('div');
 let toastTimer = 0;
 export function toast(html, ms = 2600) {
   toastEl.innerHTML = html;

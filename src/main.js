@@ -17,7 +17,7 @@ import { updateFx, toast } from './fx.js';
 import { audio, sfx, setMusic, toggleMusic } from './audio.js';
 import { on } from './events.js';
 
-const $ = (id) => document.getElementById(id);
+const $ = (id) => document.getElementById(id) ?? document.createElement('div');
 const town = game.town = buildTown();
 game.interactables = [];
 const player = game.player = createPlayer(town);
@@ -219,6 +219,7 @@ requestAnimationFrame(frame);
 const startEl = $('start');
 startEl.classList.remove('loading');
 $('startLabel').textContent = '클릭해서 시작!';
+window.__booted = true;
 function startGame() {
   if (game.started) return;
   startEl.classList.add('hide');

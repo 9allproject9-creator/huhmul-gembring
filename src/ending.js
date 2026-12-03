@@ -6,7 +6,7 @@ import { puff, firework, sparkles, confetti } from './fx.js';
 import { CONFIG } from './config.js';
 import { emit } from './events.js';
 
-const $ = (id) => document.getElementById(id);
+const $ = (id) => document.getElementById(id) ?? document.createElement('div');
 const UP = new THREE.Vector3(0, 1, 0);
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion();
 

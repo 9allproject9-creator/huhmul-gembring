@@ -40,7 +40,7 @@ export function createMissions(town, player) {
   let finalBeacon = null;
 
   // ── 진행판 (HTML) ──
-  const panel = document.getElementById('missionList'), countEl = document.getElementById('missionCount');
+  const panel = document.getElementById('missionList') ?? document.createElement('ul'), countEl = document.getElementById('missionCount') ?? document.createElement('span');
   panel.innerHTML = list.map((m) => `<li data-id="${m.id}"><span class="ic">${m.icon}</span><span class="tt">${m.title}</span><span class="pr"></span></li>`).join('');
   const rows = Object.fromEntries(list.map((m) => [m.id, panel.querySelector(`[data-id="${m.id}"]`)]));
   function render() {

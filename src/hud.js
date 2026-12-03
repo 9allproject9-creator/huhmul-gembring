@@ -2,7 +2,7 @@
 import { game } from './core.js';
 import { ROADS, LOT, SEA_EDGE } from './town.js';
 
-const $ = (id) => document.getElementById(id);
+const $ = (id, tag = 'div') => document.getElementById(id) ?? document.createElement(tag);
 const WORLD = 224, HALF = WORLD / 2;
 
 export function createHud(town, player, missions) {
@@ -13,7 +13,7 @@ export function createHud(town, player, missions) {
   };
 
   // ── 미니맵: 바닥은 한 번만 그려 두기 ──
-  const mm = $('minimap'), S = mm.width, k = S / WORLD;
+  const mm = $('minimap', 'canvas'), S = mm.width, k = S / WORLD;
   const P = (x, z) => [(x + HALF) * k, (z + HALF) * k];
   const base = document.createElement('canvas'); base.width = base.height = S;
   {

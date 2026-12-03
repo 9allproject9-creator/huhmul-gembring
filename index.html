@@ -179,9 +179,55 @@
   <div class="keys">WASD 이동 · Space 점프 · <b>Q 방귀</b> · 클릭 대포 발사/풍선 · E 타기/사인 · F 흐물 · 마우스 시점</div>
 </div>
 
-<script type="importmap">
-{ "imports": { "three": "./lib/three.module.js", "three/addons/": "./lib/addons/", "rapier": "./lib/rapier.mjs" } }
+<script>
+  // 로딩 중 문제가 생기면 멈춘 채로 두지 말고 화면에 알려 주기
+  (function () {
+    var shown = false;
+    function show(msg) {
+      if (window.__booted || shown) return;
+      var el = document.getElementById('startLabel');
+      if (!el) return;
+      shown = true;
+      el.innerHTML = '앗, 마을을 못 지었어요 😢<br><small style="font-size:14px">' + String(msg).replace(/[<>&]/g, '').slice(0, 160) + '</small><br><small style="font-size:15px">새로고침(Ctrl+Shift+R) 해 주세요</small>';
+    }
+    window.addEventListener('error', function (e) {
+      var t = e.target;
+      if (t && t !== window && t.tagName !== 'SCRIPT') return; // 그림 같은 건 무시
+      show(e.message || ('파일을 못 불러왔어요 ' + ((t && t.src) || '')));
+    }, true);
+    window.addEventListener('unhandledrejection', function (e) { show((e.reason && e.reason.message) || e.reason); });
+    setTimeout(function () {
+      var el = document.getElementById('startLabel');
+      if (!window.__booted && !shown && el) el.innerHTML = '마을 짓는 중…<br><small style="font-size:15px">오래 걸리면 새로고침(Ctrl+Shift+R) 해 보세요</small>';
+    }, 25000);
+  })();
 </script>
-<script type="module" src="./src/main.js"></script>
+<!-- 업데이트할 때 ?v= 값을 바꾸면 예전 파일이 브라우저에 남아 있어도 새 파일끼리만 불러와요 -->
+<script type="importmap">
+{ "imports": {
+  "three": "./lib/three.module.js", "three/addons/": "./lib/addons/", "rapier": "./lib/rapier.mjs",
+  "./src/main.js": "./src/main.js?v=20261203b",
+  "./src/core.js": "./src/core.js?v=20261203b",
+  "./src/config.js": "./src/config.js?v=20261203b",
+  "./src/events.js": "./src/events.js?v=20261203b",
+  "./src/audio.js": "./src/audio.js?v=20261203b",
+  "./src/fx.js": "./src/fx.js?v=20261203b",
+  "./src/sky.js": "./src/sky.js?v=20261203b",
+  "./src/character.js": "./src/character.js?v=20261203b",
+  "./src/town.js": "./src/town.js?v=20261203b",
+  "./src/player.js": "./src/player.js?v=20261203b",
+  "./src/kart.js": "./src/kart.js?v=20261203b",
+  "./src/cars.js": "./src/cars.js?v=20261203b",
+  "./src/npc.js": "./src/npc.js?v=20261203b",
+  "./src/balloon.js": "./src/balloon.js?v=20261203b",
+  "./src/toilet.js": "./src/toilet.js?v=20261203b",
+  "./src/shark.js": "./src/shark.js?v=20261203b",
+  "./src/flies.js": "./src/flies.js?v=20261203b",
+  "./src/missions.js": "./src/missions.js?v=20261203b",
+  "./src/ending.js": "./src/ending.js?v=20261203b",
+  "./src/hud.js": "./src/hud.js?v=20261203b"
+} }
+</script>
+<script type="module">import './src/main.js';</script>
 </body>
 </html>
