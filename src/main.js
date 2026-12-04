@@ -1,4 +1,4 @@
-// 겜브링 마을 대난장: 시작점 (모든 걸 연결하고 게임을 돌려요)
+// 흐물흐물 겜브링: 시작점 (모든 걸 연결하고 게임을 돌려요)
 import { THREE, renderer, scene, camera, canvas, world, game, FIXED, clamp, rand, lerpAngle, ray, GROUPS } from './core.js';
 import { updateSky } from './sky.js';
 import { buildTown } from './town.js';
@@ -7,7 +7,6 @@ import { Kart, KART_TUNE } from './kart.js';
 import { createCars } from './cars.js';
 import { createNpcs } from './npc.js';
 import { createBalloons } from './balloon.js';
-import { createToilets } from './toilet.js';
 import { createShark } from './shark.js';
 import { createFlies } from './flies.js';
 import { createMissions } from './missions.js';
@@ -25,7 +24,6 @@ game.karts = town.kartSpawns.map((s) => new Kart(s));
 const cars = game.cars = createCars(town);
 const npcs = game.npcs = createNpcs(town);
 const balloons = game.balloons = createBalloons(town, player, cars, npcs);
-const toilets = game.toilets = createToilets(town, player, cars, npcs);
 const shark = game.shark = createShark(player, npcs);
 const flies = createFlies(town, player);
 const missions = game.missions = createMissions(town, player);
@@ -42,18 +40,18 @@ addEventListener('keydown', (e) => {
   game.keys.add(e.code);
   if (e.repeat) return;
   if (ending.active) return;
-  if (e.code === 'KeyM') toast(toggleMusic() ? '🎵 음악 켜짐' : '🔇 음악 꺼짐', 1200);
+  if (e.code === 'KeyM') toast(toggleMusic() ? '음악 켜짐' : '음악 꺼짐', 1200);
   else if (e.code === 'KeyH') hud.toggleHelp();
   else if (e.code === 'Tab') hud.toggleMissions();
-  else if (e.code === 'KeyQ') player.fartDown();
+  else if (e.code === 'KeyQ') player.chargeDown();
   else if (e.code === 'KeyG') balloons.shoot();
   else player.press(e.code);
 });
 addEventListener('keyup', (e) => {
   game.keys.delete(e.code);
-  if (e.code === 'KeyQ' && live()) player.fartUp();
+  if (e.code === 'KeyQ' && live()) player.chargeUp();
 });
-addEventListener('blur', () => { game.keys.clear(); if (player.gas.charging) player.fartUp(); });
+addEventListener('blur', () => { game.keys.clear(); player.chargeCancel(); });
 
 let dragging = false, lockFailed = false;
 const locked = () => document.pointerLockElement === canvas;
@@ -165,7 +163,6 @@ function step(dt) {
   world.step();
   cars.step(dt);
   if (live()) player.postStep(dt);
-  toilets.step(dt);
   shark.step(dt);
   flies.step(dt);
   missions.step(dt);
@@ -180,7 +177,6 @@ function frameUpdate(dt) {
   town.update(dt);
   cars.frame(dt);
   balloons.frame(dt);
-  toilets.frame(dt);
   shark.frame(dt);
   flies.frame(dt);
   ending.update(dt);
@@ -189,7 +185,6 @@ function frameUpdate(dt) {
   updateSky(dt, focus);
   missions.frame(dt);
   hud.update(dt);
-  if (ending.active) { player.tag.position.copy(player.char.root.position).add(dir.set(0, 1.9, 0)); player.tag.visible = player.char.root.visible; }
 }
 let last = performance.now(), acc = 0;
 let frozen = false; // 테스트용: 실시간 진행 멈추기
@@ -212,7 +207,7 @@ requestAnimationFrame(frame);
 // ── 시작 화면 ──
 const startEl = $('start');
 startEl.classList.remove('loading');
-$('startLabel').textContent = '클릭해서 시작!';
+$('startLabel').textContent = '클릭해서 시작';
 window.__booted = true;
 function startGame() {
   if (game.started) return;
@@ -224,21 +219,20 @@ function startGame() {
   audio();
   setMusic(true);
   lockPointer();
-  setTimeout(() => toast('🎉 <b>겜브링 마을 대난장!</b><br><small>앞에 있는 대포에 걸어 들어가 봐요 → 마우스로 조준, 클릭하면 슝~!</small>', 5200), 600);
-  setTimeout(() => toast('💨 <b>Q</b>를 꾹 눌렀다 떼면 방귀 추진! 공중에서 뀌면 더 멀리 날아가요', 4200), 7000);
+  setTimeout(() => toast('앞에 있는 <b>대포</b>에 걸어 들어가요<br><small>마우스로 조준 · 클릭하면 발사 · 날아가는 동안 WASD로 조종</small>', 5200), 600);
 }
 startEl.addEventListener('click', startGame);
 
 // ── 테스트용 손잡이 ──
 window.__game = {
-  game, town, player, missions, ending, npcs, cars, balloons, toilets, shark, flies, karts: game.karts, KART_TUNE,
+  game, town, player, missions, ending, npcs, cars, balloons, shark, flies, karts: game.karts, KART_TUNE,
   get mode() { return player.mode; },
   pos() { const c = player.center(new THREE.Vector3()); return { x: +c.x.toFixed(2), y: +c.y.toFixed(2), z: +c.z.toFixed(2) }; },
   start: startGame,
   teleport(x, y, z) { player.teleport(x, y, z); },
   setCam(yaw, pitch, dist) { game.cam.yaw = yaw; if (pitch !== undefined) game.cam.pitch = pitch; if (dist !== undefined) game.cam.dist = dist; },
-  press(code) { if (code === 'KeyQ') player.fartDown(); else if (code === 'KeyG') balloons.shoot(); else player.press(code); },
-  release(code) { if (code === 'KeyQ') player.fartUp(); },
+  press(code) { if (code === 'KeyQ') player.chargeDown(); else if (code === 'KeyG') balloons.shoot(); else player.press(code); },
+  release(code) { if (code === 'KeyQ') player.chargeUp(); },
   hold(code, on = true) { if (on) game.keys.add(code); else game.keys.delete(code); },
   click() { if (player.mode === 'cannon') player.fire(); else if (player.hasGun) balloons.shoot(); },
   aim(dYaw, dElev) { player.aimCannon(dYaw, dElev); },

@@ -1,34 +1,27 @@
-// 팬 주민들: 돌아다니다가 겜브링을 보면 손 흔들고, E를 누르면 사인해 줄 수 있어요
+// 마을 주민들: 그냥 돌아다니다가, 부딪히거나 폭발에 휘말리면 흐물흐물 날아가요
 import { THREE, RAPIER, world, scene, game, G, groups, rand, pick, lerpAngle, ray, textTexture } from './core.js';
 import { Character } from './character.js';
 import { waterAt } from './town.js';
 import { sfx } from './audio.js';
-import { hearts, sparkles, puff, toast, wordPop } from './fx.js';
+import { puff } from './fx.js';
 import { emit, on } from './events.js';
 
 const NPC_GROUP = groups(G.NPC, G.WORLD | G.PLAYER);
 const Q_WORLD = groups(G.NPC, G.WORLD);
 const DOWN = { x: 0, y: -1, z: 0 };
 const SKINS = [0xffd6ae, 0xf1c27d, 0xe0ac69, 0xffdbc4, 0xc68642, 0xf7d0b0];
-const TOPS = [0x4dabf7, 0xff6b6b, 0x51cf66, 0xfcc419, 0xcc5de8, 0x20c997, 0xff922b, 0xf06595, 0x748ffc, 0xffffff, 0x15aabf];
-const PANTS = [0x343a40, 0x364fc7, 0x495057, 0x5c3d2e, 0x1864ab, 0x2b8a3e, 0x862e9c];
+const TOPS = [0x5d7088, 0x8a3b36, 0x4e6b4f, 0xb59a5a, 0x5f5470, 0x3f6f6a, 0x9a6a3e, 0x7a4b5a, 0x4c5a7a, 0xd8d6cf, 0x2f3f4f];
+const PANTS = [0x2f3337, 0x2d3a5c, 0x45494d, 0x4d3a2c, 0x23364f, 0x37452f, 0x3a3340];
 const HATS = ['hair', 'pigtails', 'beanie', 'cap', 'hair', 'pigtails', 'beanie', 'hair'];
 const HAIR = [0x3b2a20, 0x1a1a1a, 0x6b4423, 0xa0522d, 0xd4a017, 0x2b1d14];
-const GREET = ['겜브링님이다!!', '헉 진짜 겜브링님?!', '사인해 주세요!!', '영상 잘 보고 있어요!', '구독 눌렀어요!', '어제 영상도 봤어요!', '와 실물 대박!', '겜브링님 팬이에요!'];
-const THANKS = ['평생 간직할게요!!', '꺄아 감사합니다!', '가보로 삼을게요!', '오늘 최고의 날!', '사인 받았다~!!', '친구들한테 자랑해야지!'];
-const AGAIN = ['또 만났네요!', '사인 고마워요!', '영상 기다릴게요!', '항상 응원해요!', '오늘도 화이팅이에요!'];
-const OUCH = ['으악!', '아야야!', '살살요~!', '꺄악!', '어어어?!', '날아간다~!'];
-const SMELL = ['윽 무슨 냄새야?!', '킁킁… 으웩!', '방금 누가 뀌었어요?', '코가 아파요~', '겜브링님…?!', '냄새 대박…'];
-const FAINT = ['으윽… 냄새…', '꼬르륵… 기절…', '숨을 못 쉬겠어…', '독가스다!!'];
-const HELP = ['살려줘요~!', '어푸어푸!', '헤엄 못 쳐요~!', '상어 무서워!!'];
+const OUCH = ['으악!', '아야!', '뭐야?!', '어어?!', '조심해요!'];
+const HELP = ['살려줘요!', '사람 살려!'];
 
 const texCache = new Map();
 function bubbleTex(text) {
-  if (!texCache.has(text)) texCache.set(text, textTexture(text, { size: 40, pad: 18, bg: 'rgba(255,255,255,0.96)', color: '#2b2b2b', border: '#2b2b2b' }));
+  if (!texCache.has(text)) texCache.set(text, textTexture(text, { size: 36, pad: 14, weight: 800, bg: 'rgba(255,255,255,0.9)', color: '#212529', radius: 12 }));
   return texCache.get(text);
 }
-const ICON_EXCL = textTexture('!', { size: 60, pad: 14, bg: '#ffd43b', color: '#7a3b00', border: '#7a3b00', radius: 40 });
-const ICON_HEART = textTexture('♥', { size: 52, pad: 14, bg: '#ffffff', color: '#f03e7a', border: '#f03e7a', radius: 40 });
 const _v = new THREE.Vector3(), _pp = new THREE.Vector3();
 
 let nextId = 0;
@@ -46,13 +39,11 @@ class Npc {
     world.createCollider(RAPIER.ColliderDesc.capsule(0.5, 0.38).setCollisionGroups(NPC_GROUP), this.body);
     this.facing = rand(0, Math.PI * 2);
     this.state = 'idle'; this.t = rand(0.5, 3); this.target = new THREE.Vector3(); this.vel = new THREE.Vector3();
-    this.signed = false; this.greetCd = rand(0, 3); this.bubbleT = 0; this.mode = 'idle'; this.react = 0; this.reactMode = 'wave'; this.outT = 0;
-    this.reactAway = false; this.smellCd = 0; this.floating = false; this.gone = false; this.wetT = 0;
-    this.icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: ICON_EXCL.tex, transparent: true, depthTest: false, fog: false }));
-    this.icon.scale.set(0.42 * ICON_EXCL.w / ICON_EXCL.h, 0.42, 1); this.icon.renderOrder = 14;
+    this.bubbleT = 0; this.mode = 'idle'; this.lookCd = rand(0, 3); this.outT = 0;
+    this.floating = false; this.gone = false; this.wetT = 0;
     this.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, fog: false }));
     this.bubble.renderOrder = 15; this.bubble.visible = false;
-    scene.add(this.icon, this.bubble);
+    scene.add(this.bubble);
     this.char.root.position.copy(this.pos);
   }
   randomPoint(out) {
@@ -84,12 +75,11 @@ class Npc {
   say(text, dur = 2.4) {
     const b = bubbleTex(text);
     this.bubble.material.map = b.tex; this.bubble.material.needsUpdate = true;
-    this.bubble.scale.set(0.4 * b.w / b.h, 0.4, 1);
+    this.bubble.scale.set(0.32 * b.w / b.h, 0.32, 1);
     this.bubble.visible = true; this.bubbleT = dur;
   }
   step(dt, ctx) {
     if (this.gone) return;
-    this.smellCd -= dt;
     if (this.char.rag) {
       const wet = this.char.buoyancy(dt, waterAt);
       const tt = this.char.torsoBody().translation(), w = wet ? waterAt(tt.x, tt.z) : null;
@@ -99,23 +89,21 @@ class Npc {
       if (this.floating) return;
       if (this.wetT > 0) { // 바다에 둥둥: 한참 있다가 집으로
         if (this.wetT > 14) this.getUp();
-        else if (Math.random() < dt * 0.3) this.say(pick(HELP), 2);
+        else if (Math.random() < dt * 0.2) this.say(pick(HELP), 2);
         return;
       }
       if (done) this.getUp();
       return;
     }
     const pp = ctx.playerPos, dx = pp.x - this.pos.x, dz = pp.z - this.pos.z, dd = dx * dx + dz * dz;
-    const near = ctx.playerActive && dd < 36 && Math.abs(pp.y - this.pos.y) < 3;
-    this.greetCd -= dt; this.react -= dt;
+    // 가까이 오면 멈춰서 쳐다보기만 (가끔)
+    const near = ctx.playerActive && dd < 12 && Math.abs(pp.y - this.pos.y) < 3;
+    this.lookCd -= dt;
     let speed = 0;
-    if (this.react > 0) {
-      this.mode = this.reactMode;
-      this.facing = lerpAngle(this.facing, this.reactAway ? Math.atan2(-dx, -dz) : Math.atan2(dx, dz), 1 - Math.exp(-8 * dt));
-    } else if (near) {
-      this.facing = lerpAngle(this.facing, Math.atan2(dx, dz), 1 - Math.exp(-6 * dt));
-      this.mode = this.signed ? 'idle' : 'wave';
-      if (this.greetCd <= 0 && dd < 30) { this.say(pick(this.signed ? AGAIN : GREET)); this.greetCd = rand(8, 14); }
+    if (near && this.lookCd <= 0 && this.state !== 'walk') {
+      this.facing = lerpAngle(this.facing, Math.atan2(dx, dz), 1 - Math.exp(-3 * dt));
+      this.mode = 'idle';
+      if (dd > 30) this.lookCd = rand(4, 9);
     } else if (this.state === 'walk') {
       const tx = this.target.x - this.pos.x, tz = this.target.z - this.pos.z, dist = Math.hypot(tx, tz);
       if (dist < 0.35) { this.state = 'idle'; this.t = rand(1.5, 4.5); this.mode = 'idle'; }
@@ -148,7 +136,7 @@ class Npc {
   }
   frame(dt) {
     const c = this.char;
-    if (this.gone) { this.icon.visible = false; this.bubble.visible = false; return; }
+    if (this.gone) { this.bubble.visible = false; return; }
     c.update(dt);
     if (c.rag) c.syncRagdoll();
     else {
@@ -157,12 +145,9 @@ class Npc {
       c.animate(dt, { vel: this.vel, grounded: true, mode: this.mode });
     }
     c.headWorld(_v);
-    this.icon.position.set(_v.x, _v.y + 1.0, _v.z);
-    this.icon.visible = !c.rag && (!this.signed || this.react > 0);
-    this.icon.position.y += Math.sin(performance.now() / 260 + this.pos.x) * 0.06;
     if (this.bubbleT > 0) {
       this.bubbleT -= dt;
-      this.bubble.position.set(_v.x, _v.y + (this.icon.visible ? 1.55 : 1.15), _v.z);
+      this.bubble.position.set(_v.x, _v.y + 1.1, _v.z);
       if (this.bubbleT <= 0) this.bubble.visible = false;
     }
   }
@@ -172,9 +157,8 @@ class Npc {
     this.char.root.rotation.set(0, this.facing, 0);
     this.body.setEnabled(false);
     this.char.startRagdoll(vel, new THREE.Vector3(rand(-6, 6), rand(-3, 3), rand(-6, 6)));
-    this.say(line, 1.8);
+    if (line && Math.random() < 0.6) this.say(line, 1.4);
     sfx.ouch();
-    this.reactAway = false;
     emit('npcKnock', this);
   }
   // 폭발·바람 등으로 밀기 (이미 쓰러져 있으면 더 날아가요)
@@ -191,28 +175,10 @@ class Npc {
   setFloating(on) {
     if (this.gone || on === this.floating) return;
     this.floating = on;
-    if (on && !this.char.rag) this.knock(new THREE.Vector3(0, 3, 0), '어어? 몸이 떠요!');
+    if (on && !this.char.rag) this.knock(new THREE.Vector3(0, 3, 0), '어어?!');
     if (!on && this.char.rag) { this.char.rag.t = 0; this.char.rag.still = 0; }
   }
-  // 방귀 냄새에 기절
-  faint(from) {
-    if (this.char.rag || this.gone) return;
-    _v.set(this.pos.x - from.x, 0, this.pos.z - from.z);
-    const l = _v.length() || 1;
-    this.knock(new THREE.Vector3((_v.x / l) * 3.5, 3.5, (_v.z / l) * 3.5), pick(FAINT));
-    this.char.setExpr('dizzy', 5);
-    this.char.headWorld(_v);
-    wordPop('기절!', _v.setY(_v.y + 0.9), '#c0eb75', 0.6);
-    emit('stinkFaint', this);
-  }
-  smell() {
-    if (this.char.rag || this.gone || this.smellCd > 0) return;
-    this.smellCd = 4;
-    this.say(pick(SMELL), 2.2);
-    this.react = 1.8; this.reactMode = 'wave'; this.reactAway = true;
-    this.char.setExpr('dizzy', 1.8);
-  }
-  // 변기에 빨려 들어가거나 상어한테 먹히면 잠깐 사라져요
+  // 상어한테 먹히면 잠깐 사라져요
   vanish() {
     if (this.gone) return;
     if (this.char.rag) this.char.stopRagdoll();
@@ -228,7 +194,6 @@ class Npc {
     this.char.root.rotation.set(0, rand(0, 6.28), 0);
     this.pos.copy(pos);
     this.char.startRagdoll(vel, new THREE.Vector3(rand(-6, 6), rand(-3, 3), rand(-6, 6)));
-    this.say(pick(OUCH), 1.8);
   }
   getUp() {
     const { pos } = this.char.stopRagdoll();
@@ -242,42 +207,11 @@ class Npc {
     this.char.setExpr('dizzy', 1.6);
     this.state = 'idle'; this.t = 1.6; this.wetT = 0; this.outT = 0;
   }
-  talk(player) {
-    if (this.char.rag || this.gone) return;
-    if (!this.signed) {
-      this.signed = true;
-      game.signed++;
-      this.icon.material.map = ICON_HEART.tex; this.icon.material.needsUpdate = true;
-      this.say(pick(THANKS), 3);
-      this.react = 2.4; this.reactMode = 'cheer'; this.reactAway = false;
-      this.char.setExpr('happy');
-      this.char.headWorld(_v);
-      hearts(_v, 8); sparkles(_v, 16, 0xffd43b);
-      sfx.sparkle(); sfx.cheer();
-      player.emote = { mode: 'wave', t: 1.4 };
-      toast(`✍️ 사인해 줬어요! <b>${game.signed}</b>명`, 1800);
-      emit('sign', game.signed);
-    } else {
-      this.say(pick(AGAIN));
-      this.react = 1.2; this.reactMode = 'wave'; this.reactAway = false;
-      player.emote = { mode: 'wave', t: 1 };
-    }
-  }
 }
 
 export function createNpcs(town) {
   const list = [];
   for (const z of town.npcZones) for (let i = 0; i < z.n; i++) list.push(new Npc(z));
-  // 방귀 냄새: 크게 뀌면 가까운 주민은 기절, 조금 멀면 코 막고 투덜
-  on('fart', (e) => {
-    if (e.under) return; // 물속 방귀는 뽀글뽀글만
-    for (const n of list) {
-      if (n.gone || n.char.rag) continue;
-      const d = Math.hypot(n.pos.x - e.pos.x, (n.pos.y - e.pos.y) * 0.7, n.pos.z - e.pos.z);
-      if (e.big && d < 2.6 + e.power * 2.6) n.faint(e.pos);
-      else if (d < 3 + e.power * 4) n.smell();
-    }
-  });
   const knockBy = (n, at, vel, minSp, dist, mult, up) => {
     const sp = Math.hypot(vel.x, vel.z, vel.y * 0.5);
     if (sp < minSp) return;
@@ -295,7 +229,7 @@ export function createNpcs(town) {
       for (const n of list) {
         n.step(dt, ctx);
         if (n.char.rag || n.gone) continue;
-        // 전력 질주로 팬과 부딪히면 둘 다 꽈당
+        // 전력 질주로 주민과 부딪히면 둘 다 꽈당
         if (sprint && pl.mode === 'walk') {
           knockBy(n, ctx.playerPos, pv, 7.5, 1.15, 0.8, 4);
           if (n.char.rag) { pl.bump(); continue; }

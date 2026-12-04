@@ -1,4 +1,4 @@
-// 화면 효과: 파티클(연기·물보라·색종이·하트·반짝이·불꽃놀이·폭발·방귀 구름) + 화면 글자
+// 화면 효과: 파티클(연기·물보라·색종이·반짝이·불꽃놀이·폭발) + 화면 글자
 import { THREE, scene, rand, pick, canvasTex, textTexture } from './core.js';
 
 const parts = [];
@@ -55,18 +55,7 @@ const flameMats = [0xffe066, 0xff922b, 0xff6b6b].map((c) => new THREE.MeshBasicM
 export function flame(pos, dir) {
   spawn({ mat: pick(flameMats), pos, vel: dir.clone().multiplyScalar(rand(5, 8)).add(new THREE.Vector3(rand(-0.6, 0.6), 0, rand(-0.6, 0.6))), life: rand(0.18, 0.32), scale0: rand(0.12, 0.2), scale1: 0.02 });
 }
-const heartTex = canvasTex(64, 64, (c) => { c.font = '52px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('❤️', 32, 36); });
-export function hearts(pos, n = 6) {
-  for (let i = 0; i < n; i++) {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTex, transparent: true, depthWrite: false }));
-    s.position.copy(pos).add(new THREE.Vector3(rand(-0.6, 0.6), rand(0, 0.5), rand(-0.6, 0.6)));
-    s.scale.setScalar(0.4);
-    scene.add(s);
-    parts.push({ m: s, vel: new THREE.Vector3(rand(-0.5, 0.5), rand(1.5, 2.5), rand(-0.5, 0.5)), life: rand(1.2, 1.8), max: 1.6, grav: 0, drag: 0.5, s0: 0.45, s1: 0.25, spin: 0, fade: true, op: 0.95 });
-  }
-}
-
-// ── 스프라이트 파티클 (불덩이·연기·방귀) ──
+// ── 스프라이트 파티클 (불덩이·연기) ──
 const softTex = (stops) => canvasTex(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [o, col] of stops) g.addColorStop(o, col); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
 const fireTex = softTex([[0, 'rgba(255,255,240,1)'], [0.25, 'rgba(255,225,130,0.95)'], [0.6, 'rgba(255,130,40,0.5)'], [1, 'rgba(255,60,0,0)']]);
 const smokeTex = softTex([[0, 'rgba(255,255,255,0.95)'], [0.45, 'rgba(255,255,255,0.5)'], [1, 'rgba(255,255,255,0)']]);
@@ -79,15 +68,27 @@ function spriteP(tex, color, pos, vel, life, s0, s1, o = {}) {
   parts.push({ m: s, vel: vel.clone(), life, max: life, grav: o.grav ?? 0, drag: o.drag ?? 0, s0, s1, spin: 0, fade: true, op: o.op ?? 0.9 });
 }
 
-// 쾅! (불덩이 + 검은 연기 + 파편 + 충격파 + 번쩍)
+// 쾅! (가시처럼 뻗는 불꽃 + 불덩이 + 검은 연기 + 파편 + 충격파 + 번쩍)
+const spikeGeo = new THREE.ConeGeometry(0.32, 2.4, 5).translate(0, 1.2, 0);
+const SPIKE_COLS = [0xffd166, 0xffa62b, 0xff7b25, 0xfff1b8];
 const debrisMats = [0x2b2b2b, 0x4a4a4a, 0x8a8a8a, 0xff922b].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
-const ringGeo = new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2);
+
 const flash = new THREE.PointLight(0xffb15c, 0, 60, 1.6);
 flash.castShadow = false;
 scene.add(flash);
 let flashT = 0, flashPeak = 0;
 const UPV = new THREE.Vector3(0, 1, 0);
 export function explosion(pos, size = 1) {
+  // 순간적으로 사방으로 뻗는 주황 가시 (0.3초)
+  for (let i = 0; i < Math.round(11 * size); i++) {
+    const dir = rv(1).normalize(); dir.y = Math.abs(dir.y) * 0.9 + 0.1; dir.normalize();
+    const m = new THREE.Mesh(spikeGeo, new THREE.MeshBasicMaterial({ color: pick(SPIKE_COLS), transparent: true, opacity: 1, depthWrite: false, fog: false }));
+    m.position.copy(pos);
+    m.quaternion.setFromUnitVectors(UPV, dir);
+    m.scale.setScalar(0.4 * size);
+    scene.add(m);
+    parts.push({ m, vel: dir.clone().multiplyScalar(4 * size), life: rand(0.22, 0.34), max: 0.3, grav: 0, drag: 4, s0: 0.5 * size, s1: rand(1.5, 2.3) * size, spin: 0, fade: true, op: 1 });
+  }
   const n = Math.round(16 * size);
   for (let i = 0; i < n; i++) {
     const vel = rv(1).normalize().multiplyScalar(rand(3, 9) * size).addScaledVector(UPV, rand(2, 5));
@@ -99,11 +100,11 @@ export function explosion(pos, size = 1) {
   for (let i = 0; i < 12; i++) {
     spawn({ geo: boxGeo, mat: pick(debrisMats), pos, vel: rv(1).normalize().multiplyScalar(rand(7, 15)).addScaledVector(UPV, rand(4, 9)), life: rand(1.2, 2.0), grav: -22, scale0: rand(0.12, 0.3), scale1: 0.08, spin: rand(6, 14), rot: true });
   }
-  const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-  ring.position.copy(pos); ring.position.y -= 0.6 * size;
-  ring.scale.setScalar(1);
-  scene.add(ring);
-  parts.push({ m: ring, vel: new THREE.Vector3(), life: 0.4, max: 0.4, grav: 0, drag: 0, s0: 1, s1: 12 * size, spin: 0, fade: true, op: 0.8 });
+  // 바닥에서 사방으로 퍼지는 흙먼지
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + rand(-0.25, 0.25), sp = rand(6, 10) * size;
+    spriteP(smokeTex, pick([0x8a8174, 0x9a9184, 0x7b7367]), _v.copy(pos).setY(pos.y - 0.6 * size), new THREE.Vector3(Math.cos(a) * sp, rand(0.3, 1.2), Math.sin(a) * sp), rand(0.8, 1.4), 1.0 * size, 3.6 * size, { op: 0.5, drag: 3 });
+  }
   flash.position.copy(pos); flash.position.y += 1.5;
   flashPeak = 260 * size; flashT = 0.4; flash.intensity = flashPeak;
 }
@@ -114,21 +115,12 @@ export function fire(pos, size = 1) {
 export function smoke(pos, size = 1, color = 0x3a3a3a) {
   spriteP(smokeTex, color, pos, new THREE.Vector3(rand(-0.5, 0.5), rand(1.5, 2.6), rand(-0.5, 0.5)), rand(1.6, 2.6), 0.8 * size, 3.2 * size, { op: 0.55, drag: 0.6 });
 }
-// 뿡! 방귀 구름 (power 0~1)
-const FART_COLS = [0xb8c46a, 0xa69a5c, 0xcdd68f, 0x9fb35a];
-export function fartCloud(pos, dir, power = 0.4) {
-  const n = Math.round(7 + power * 14);
-  for (let i = 0; i < n; i++) {
-    const vel = new THREE.Vector3().copy(dir).multiplyScalar(rand(1.5, 4) * (0.6 + power)).add(rv(1.2));
-    spriteP(smokeTex, pick(FART_COLS), _v.copy(pos).add(rv(0.25)), vel, rand(1.0, 1.9) * (0.8 + power * 0.5), rand(0.35, 0.6), rand(1.6, 2.6) * (0.7 + power * 0.9), { op: 0.75, drag: 2.2 });
-  }
-}
-// 물속 방귀 = 뽀글뽀글
+// 물속 공기 방울
 export function bubbles(pos, n = 14) {
   for (let i = 0; i < n; i++) spawn({ mat: waterMat, pos: _v.copy(pos).add(rv(0.4)), vel: new THREE.Vector3(rand(-0.6, 0.6), rand(2, 4), rand(-0.6, 0.6)), life: rand(0.5, 1.0), grav: 2, scale0: rand(0.08, 0.2), scale1: 0.25 });
 }
 
-// 공중에 떠오르는 글자 ("뿡!", "호로록!")
+// 공중에 떠오르는 글자
 const wordCache = new Map();
 export function wordPop(text, pos, color = '#fff3bf', size = 0.75) {
   const keyW = text + color;

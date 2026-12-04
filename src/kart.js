@@ -134,7 +134,6 @@ export class Kart {
     else {
       if (this.airT > 0.3 && driving) {
         emit('kartAir', this.airT);
-        if (this.airT > 0.5) popup(`${this.airT.toFixed(1)}초 비행!`);
         sfx.thud();
         puff(_v.copy(b.translation()).setY(b.translation().y - 0.5), 6);
       }
@@ -144,7 +143,7 @@ export class Kart {
     const r = b.rotation(), upY = 1 - 2 * (r.x * r.x + r.z * r.z);
     const lv = b.linvel(), sp = Math.hypot(lv.x, lv.y, lv.z);
     this.flipT = upY < 0.3 ? this.flipT + dt : 0;
-    if (driving && this.prevSpeed - sp > 9) { this.driver.exitKart(true); popup('콰광!'); sfx.thud(); }
+    if (driving && this.prevSpeed - sp > 9) { this.driver.exitKart(true); sfx.thud(); }
     else if (driving && upY < 0.05 && sp > 2) { this.driver.exitKart(true); }
     else if (this.flipT > 1.5 && sp < 3) this.upright();
     this.prevSpeed = sp;
@@ -153,7 +152,7 @@ export class Kart {
     if (w && w.deep && t.y < w.surface + 0.2) {
       if (this.sinkT === 0) { splash(_v.set(t.x, w.surface, t.z), 30, 1.2); sfx.bigSplash(); if (this.driver) this.driver.exitKart(true); }
       this.sinkT += dt;
-      if (this.sinkT > 2) { this.toSpawn(); popup('카트가 돌아왔어요!'); }
+      if (this.sinkT > 2) this.toSpawn();
     } else this.sinkT = 0;
     if (t.y < -20) this.toSpawn();
   }

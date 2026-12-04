@@ -1,9 +1,9 @@
-// 겜브링 (플레이어): 걷기·수영·흐물(래그돌)·방귀 추진·대포 조준·공중 조종·카트·제트팩
+// 겜브링 (플레이어): 걷기·수영·흐물(래그돌)·슈퍼 점프·대포 조준·공중 조종·카트·제트팩
 import { THREE, RAPIER, world, scene, game, GROUPS, GRAVITY, clamp, rand, pick, approach, lerpAngle, ray, rayN, textSprite } from './core.js';
 import { Character, GAMBRING_LOOK } from './character.js';
 import { jetpackMesh, heightAt, waterAt } from './town.js';
 import { sfx, setJet, setEngine } from './audio.js';
-import { puff, splash, popup, sparkles, flame, toast, fartCloud, bubbles, wordPop } from './fx.js';
+import { puff, splash, popup, sparkles, flame, toast } from './fx.js';
 import { emit } from './events.js';
 
 const UP = new THREE.Vector3(0, 1, 0), DOWN = { x: 0, y: -1, z: 0 }, ZF = new THREE.Vector3(0, 0, 1);
@@ -11,10 +11,6 @@ const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vect
 export const SPAWN = new THREE.Vector3(0, 11.1, -1.2); // 발사대 빌딩 옥상
 export const SPAWN_FACING = 0; // 남쪽(+z) = 대포·주차장 쪽
 const key = (...c) => c.some((k) => game.keys.has(k));
-const FLOP_LINES = ['흐물~', '털썩!', '으악!', '흐무ㄹ…', '꾸엑!', '철퍼덕!'];
-const FART_SMALL = ['뿡!', '뽀옹~', '뿌직!', '뿡뿡!', '부웅~'];
-const FART_BIG = ['뿌아아앙!!!', '부르르릉 뿡!!!', '뿌우우웅!!', '빠아앙!!!'];
-const MILESTONES = [15, 25, 40, 50, 60, 80, 100];
 const randSpin = (s = 6) => new THREE.Vector3(rand(-s, s), rand(-s / 2, s / 2), rand(-s, s));
 
 export function createPlayer(town) {
@@ -22,8 +18,6 @@ export function createPlayer(town) {
   const jetMesh = jetpackMesh();
   jetMesh.visible = false; jetMesh.scale.setScalar(0.8); jetMesh.position.set(0, 0.08, -0.37);
   char.torso.add(jetMesh);
-  const tag = textSprite('겜브링', { size: 42, bg: 'rgba(255,122,47,0.92)', depthTest: false, renderOrder: 20 }, 0.34);
-  scene.add(tag);
 
   const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(SPAWN.x, SPAWN.y, SPAWN.z)
     .lockRotations().setCcdEnabled(true).setCanSleep(false));
@@ -33,14 +27,12 @@ export function createPlayer(town) {
   const ctrl = { grounded: false, wasGrounded: true, minVy: 0, jumpBuf: 0, trampCd: 0, flopReq: false, useReq: false, airT: 0, wade: false, stepT: 0, lockMsg: 0, lastVx: 0, lastVz: 0, lastN: -9, kickCd: 0, cannonCd: 0 };
   let stepN = 0, croakIdle = 9;
   const J = { has: false, fuel: 4.5, max: 4.5, on: false };
-  const GAS = { v: 100, max: 100, charging: false, hold: 0, charge: 0, super: 0, cd: 0, msgCd: 0 };
-  const milestones = [...MILESTONES];
+  const CH = { on: false, hold: 0, k: 0 }; // 슈퍼 점프 힘 모으기
   const p = {
-    char, body, tag, jetMesh, ctrl, jet: J, gas: GAS,
+    char, body, jetMesh, ctrl, jet: J, charge: CH,
     mode: 'walk', facing: SPAWN_FACING,
     kart: null, cannon: null, cannonT: 0, flight: null, ragMinVy: 0, wasWet: false, dived: false,
     emote: null, shake: 0, near: null, awayPos: new THREE.Vector3(), awayWhy: '', hasGun: false,
-    fartY: 0,
   };
 
 
@@ -103,7 +95,7 @@ export function createPlayer(town) {
     if (line) popup(line);
     emit('ragdoll');
   };
-  // 폭발 반동·방귀·폭풍으로 슝 (이미 흐물이면 속도만 바꿈)
+  // 폭발 반동·폭풍으로 슝 (이미 흐물이면 속도만 바꿈)
   p.launch = (vel, o = {}) => {
     if (p.mode === 'cannon' || p.mode === 'ending' || p.mode === 'away') return;
     if (p.mode === 'kart') p.exitKart(true);
@@ -122,13 +114,13 @@ export function createPlayer(town) {
   };
   function flop() {
     const v = body.linvel(), f = hForward(_v3);
-    p.startRag(new THREE.Vector3(v.x + f.x * 2.5, v.y + 3.5, v.z + f.z * 2.5), randSpin(5), pick(FLOP_LINES));
+    p.startRag(new THREE.Vector3(v.x + f.x * 3, v.y + 4, v.z + f.z * 3), randSpin(6));
     sfx.flop();
     emit('flop');
   }
   function bonk(dir, was) {
     const t = body.translation(), back = 2 + was * 0.3;
-    p.startRag(new THREE.Vector3(-dir.x * back, 4.5, -dir.z * back), new THREE.Vector3(dir.z, 0, -dir.x).multiplyScalar(-7), pick(['쿵!', '꽝!', '아야!']));
+    p.startRag(new THREE.Vector3(-dir.x * back, 4.5, -dir.z * back), new THREE.Vector3(dir.z, 0, -dir.x).multiplyScalar(-8));
     sfx.thud();
     p.shake = 0.45;
     puff(_v4.set(t.x + dir.x * 0.5, t.y + 0.3, t.z + dir.z * 0.5), 8);
@@ -137,14 +129,14 @@ export function createPlayer(town) {
   p.bump = () => {
     if (p.mode !== 'walk') return;
     const v = body.linvel();
-    p.startRag(new THREE.Vector3(v.x * 0.35, 4, v.z * 0.35), randSpin(6), '꽈당!');
+    p.startRag(new THREE.Vector3(v.x * 0.35, 4, v.z * 0.35), randSpin(7));
     sfx.thud();
     p.shake = 0.3;
     emit('bump');
   };
   function slip(b) {
     const v = body.linvel(), f = hForward(_v3);
-    p.startRag(new THREE.Vector3(v.x * 1.2, 6.5, v.z * 1.2), new THREE.Vector3(f.z, 0, -f.x).multiplyScalar(-11), '미끄덩!');
+    p.startRag(new THREE.Vector3(v.x * 1.2, 6.5, v.z * 1.2), new THREE.Vector3(f.z, 0, -f.x).multiplyScalar(-11));
     b.cd = 1.5;
     sfx.slip();
     emit('slip');
@@ -183,9 +175,7 @@ export function createPlayer(town) {
     char.root.scale.set(1, 1, 1);
     char.root.visible = c.aimable; // 조준 대포: 포구에 머리가 쏙
     if (J.on) { J.on = false; setJet(false); }
-    GAS.charging = false;
-    popup(c.aimable ? '조준!' : '대포 장전!');
-    if (c.aimable) toast('🎯 <b>마우스(또는 WASD)로 조준</b> → <b>클릭/Space 발사!</b><br><small>포신 방향을 잘 보고 쏴요 · E 내리기</small>', 3600);
+    p.chargeCancel();
     sfx.pop();
     puff(c.zone, 6);
     emit('cannonLoad', c);
@@ -219,7 +209,7 @@ export function createPlayer(town) {
     char.root.quaternion.setFromUnitVectors(UP, c.dir);
     char.armL.rotation.set(0, 0, Math.PI - 0.1); char.armR.rotation.set(0, 0, -Math.PI + 0.1);
     p.cannon = null;
-    p.startRag(c.dir.clone().multiplyScalar(c.speed), new THREE.Vector3(0, rand(-2, 2), 0), '발사!!!');
+    p.startRag(c.dir.clone().multiplyScalar(c.speed), new THREE.Vector3(rand(-1.5, 1.5), rand(-2, 2), rand(-1.5, 1.5)));
     p.flight = { from: 'cannon', t: 0, high: false };
     puff(c.muzzle, 16, c.dir, null, 1.3);
     p.shake = 0.7;
@@ -249,7 +239,7 @@ export function createPlayer(town) {
     if (eject) {
       p.mode = 'kartEject';
       char.root.updateMatrixWorld(true);
-      p.startRag(new THREE.Vector3(lv.x * 1.05, Math.max(lv.y, 0) + 9, lv.z * 1.05), randSpin(6), '슝~ 탈출!!');
+      p.startRag(new THREE.Vector3(lv.x * 1.05, Math.max(lv.y, 0) + 9, lv.z * 1.05), randSpin(7));
       sfx.boing();
     } else {
       const t = k.body.translation();
@@ -270,7 +260,7 @@ export function createPlayer(town) {
     emit('kartExit', k);
   };
 
-  // E: 화장실·변기 버튼 같은 장치 → 주민 → 카트
+  // E: 장치 → 카트
   function nearInteractable(t) {
     for (const it of game.interactables ?? []) if (it.near(t, p)) return it;
     return null;
@@ -280,8 +270,6 @@ export function createPlayer(town) {
     const t = body.translation();
     const it = nearInteractable(t);
     if (it) { it.act(p); return; }
-    const npc = game.npcs?.nearest(t, 2.4);
-    if (npc) { npc.talk(p); return; }
     const k = nearestKart(t, 3.0);
     if (k) enterKart(k);
   }
@@ -301,99 +289,33 @@ export function createPlayer(town) {
     sparkles(g.mesh.position, 30, 0xffd43b, 6);
     sfx.coin(); sfx.sparkle();
     const n = town.gamepads.filter((x) => x.taken).length;
-    toast(`<b>황금 게임패드</b> ${n} / ${town.gamepads.length} 🎮`);
+    toast(`<b>황금 게임패드</b> ${n} / ${town.gamepads.length}`);
     emit('gamepad', n);
   }
-  function eatBean(b) {
-    b.taken = true; b.t = 30; b.mesh.visible = false;
-    GAS.v = GAS.max; GAS.super = 20;
-    sparkles(b.pos, 18, 0xc0eb75, 5);
-    sfx.chomp();
-    popup('방귀콩 냠냠!', '#c0eb75');
-    toast('💨 <b>방귀콩 냠냠!</b> 20초 동안 슈퍼 방귀 (Q 꾹 누르면 왕방귀)', 3000);
-    emit('bean');
-  }
 
-  // ── 방귀 ──
-  const canFart = () => p.mode === 'walk' || p.mode === 'swim' || p.mode === 'ragdoll' || p.mode === 'kart';
-  function buttPos(out) {
-    if (p.mode === 'ragdoll' && char.rag) {
-      const b = char.torsoBody(), t = b.translation(), r = b.rotation();
-      return out.set(0, -0.32, -0.24).applyQuaternion(_q.set(r.x, r.y, r.z, r.w)).add(t);
-    }
-    if (p.mode === 'kart' && p.kart) return out.set(0, 0.25, -1.45).applyQuaternion(p.kart.group.quaternion).add(p.kart.group.position);
-    const t = body.translation();
-    return out.set(t.x - Math.sin(p.facing) * 0.34, t.y - 0.28, t.z - Math.cos(p.facing) * 0.34);
-  }
-  p.fartDown = () => { if (!canFart() || GAS.charging) return; GAS.charging = true; GAS.hold = 0; GAS.charge = 0; };
-  p.fartUp = () => {
-    if (!GAS.charging) return;
-    GAS.charging = false;
-    if (canFart()) doFart(GAS.hold < 0.2 ? 0.25 : Math.max(0.25, GAS.charge), GAS.hold >= 0.2);
-    GAS.charge = 0;
+  // ── 슈퍼 점프: Q를 꾹 눌러 웅크렸다가 떼면 높이 뛰어올라요 ──
+  const canJumpBig = () => (p.mode === 'walk' && ctrl.grounded) || p.mode === 'swim';
+  p.chargeDown = () => { if (CH.on || !(p.mode === 'walk' || p.mode === 'swim')) return; CH.on = true; CH.hold = 0; CH.k = 0; };
+  p.chargeCancel = () => { CH.on = false; CH.hold = 0; CH.k = 0; };
+  p.chargeUp = () => {
+    if (!CH.on) return;
+    const k = CH.k;
+    p.chargeCancel();
+    if (canJumpBig() && k > 0.04) superJump(k);
   };
-  function doFart(power, big) {
-    if (GAS.cd > 0) return;
-    const cost = big ? 18 + power * 32 : 12;
-    if (GAS.v < cost * 0.4) {
-      if (GAS.msgCd <= 0) { toast('💨 방귀 가스가 모자라요… <b>방귀콩</b> 캔을 먹어요!', 2200); GAS.msgCd = 3; }
-      sfx.fart(0.04);
-      return;
-    }
-    const scale = Math.min(1, GAS.v / cost);
-    GAS.v = Math.max(0, GAS.v - cost);
-    GAS.cd = 0.12;
-    const pw = power * scale * (GAS.super > 0 ? 1.3 : 1);
-    const butt = buttPos(_v2).clone();
-    const hasIn = inputDir(_v1);
-    const dir = hasIn ? _v1.clone() : (p.mode === 'ragdoll' ? camForward(_v1).clone() : new THREE.Vector3(Math.sin(p.facing), 0, Math.cos(p.facing)));
-    const w = waterAt(butt.x, butt.z);
-    const under = !!(w && butt.y < w.surface);
-    if (under) bubbles(butt, Math.round(8 + pw * 20));
-    else fartCloud(butt, _v3.copy(dir).negate().setY(-0.35), Math.min(1, pw));
-    sfx.fart(Math.min(1, pw));
-    game.farts = (game.farts ?? 0) + 1;
-    wordPop(big ? pick(FART_BIG) : pick(FART_SMALL), _v4.copy(butt).setY(butt.y + 1.4), big ? '#d8f5a2' : '#fff3bf');
-    if (p.mode === 'walk') {
-      const v = body.linvel();
-      if (big) {
-        p.fartY = body.translation().y - 0.9;
-        p.startRag(new THREE.Vector3(dir.x * (3 + 5 * pw), 9 + 15 * pw, dir.z * (3 + 5 * pw)), randSpin(4), pick(FART_BIG));
-        p.flight = { from: 'fart', t: 0, high: false };
-        p.shake = 0.35 + pw * 0.3;
-      } else if (ctrl.grounded) {
-        body.setLinvel({ x: v.x + dir.x * 2.5, y: Math.max(v.y, 6.5), z: v.z + dir.z * 2.5 }, true);
-        ctrl.wasGrounded = false; ctrl.airT = 0.01;
-        char.squash(0.2);
-      } else {
-        body.setLinvel({ x: v.x + dir.x * 2, y: Math.max(v.y, 0) + 7.5, z: v.z + dir.z * 2 }, true);
-        ctrl.minVy = Math.max(ctrl.minVy, 0);
-        char.squash(0.15);
-      }
-    } else if (p.mode === 'swim') {
-      const v = body.linvel();
-      if (big) {
-        p.fartY = body.translation().y;
-        p.startRag(new THREE.Vector3(dir.x * 4, 10 + 12 * pw, dir.z * 4), randSpin(4), pick(FART_BIG));
-        p.flight = { from: 'fart', t: 0, high: false };
-      } else body.setLinvel({ x: v.x + dir.x * 5, y: 3, z: v.z + dir.z * 5 }, true);
-    } else if (p.mode === 'ragdoll' && char.rag) {
-      const k = big ? 5 + 6 * pw : 4, up = big ? 8 + 12 * pw : 7;
-      for (const key2 in char.rag.bodies) {
-        const b = char.rag.bodies[key2], v = b.linvel();
-        b.setLinvel({ x: v.x + dir.x * k, y: Math.max(v.y, -4) + up, z: v.z + dir.z * k }, true);
-      }
-      char.rag.t = Math.min(char.rag.t, 0.5); char.rag.still = 0;
-      if (!p.flight) { p.flight = { from: 'fart', t: 0, high: false }; p.fartY = char.torsoBody().translation().y; }
-    } else if (p.mode === 'kart' && p.kart) {
-      const kb = p.kart.body, m = kb.mass(), f = _v3.set(0, 0, 1).applyQuaternion(p.kart.group.quaternion);
-      const k = big ? 7 + 10 * pw : 5, up = big ? 4 + 4 * pw : 1;
-      kb.applyImpulse({ x: f.x * k * m, y: up * m, z: f.z * k * m }, true);
-      popup(big ? '왕방귀 터보!!!' : '방귀 터보!');
-    }
-    emit('fart', { pos: butt, power: pw, big, under });
+  function superJump(k) {
+    const dir = inputDir(_v1) ? _v1 : _v1.set(Math.sin(p.facing), 0, Math.cos(p.facing));
+    const v = body.linvel(), t = body.translation();
+    const up = 11 + 13 * k, fwd = 2 + 7 * k;
+    if (p.mode === 'swim') { p.mode = 'walk'; body.setGravityScale(1, true); }
+    body.setLinvel({ x: v.x * 0.5 + dir.x * fwd, y: up, z: v.z * 0.5 + dir.z * fwd }, true);
+    ctrl.wasGrounded = false; ctrl.grounded = false; ctrl.airT = 0.01; ctrl.minVy = 0; ctrl.jumpBuf = 0;
+    char.squash(0.3 + 0.25 * k);
+    puff(_v2.set(t.x, t.y - 0.85, t.z), 3 + Math.round(6 * k), undefined, undefined, 0.6);
+    sfx.jump();
+    if (k > 0.6) sfx.boing();
+    emit('superJump', k);
   }
-
   // ── 물 ──
   function enterSwim(v) {
     p.mode = 'swim';
@@ -458,9 +380,10 @@ export function createPlayer(town) {
 
     const dir = _v1, has = inputDir(dir);
     const run = key('ShiftLeft', 'ShiftRight');
-    const strain = GAS.charging && GAS.hold > 0.15 && grounded;
-    const maxSpeed = (run ? 10 : 6) * (ctrl.wade ? 0.6 : 1) * (jetting ? 1.3 : 1) * (strain ? 0.25 : 1);
-    const accel = grounded ? 55 : jetting ? 26 : 15;
+    const crouch = CH.on && CH.hold > 0.1 && grounded;
+    const maxSpeed = (run ? 10 : 6) * (ctrl.wade ? 0.6 : 1) * (jetting ? 1.3 : 1) * (crouch ? 0.3 : 1);
+    // 땅에선 살짝 미끄러지듯 (관성), 공중에선 조금만 방향 바꾸기
+    const accel = grounded ? 40 : jetting ? 26 : 12;
     let vx = v.x, vy = v.y, vz = v.z;
     if (has || grounded) {
       vx = approach(vx, dir.x * maxSpeed, accel * dt);
@@ -489,7 +412,7 @@ export function createPlayer(town) {
       _v2.set(hit.normal.x, 0, hit.normal.z);
       if (_v2.lengthSq() < 1e-4) _v2.set(-1, 0, 0);
       _v2.normalize();
-      p.startRag(new THREE.Vector3(vx + _v2.x * 7, -1, vz + _v2.z * 7), new THREE.Vector3(0, rand(-1, 1), 0), '슈우욱~');
+      p.startRag(new THREE.Vector3(vx + _v2.x * 7, -1, vz + _v2.z * 7), new THREE.Vector3(0, rand(-1, 1), 0));
       sfx.whoosh();
       emit('slide');
       return;
@@ -499,7 +422,7 @@ export function createPlayer(town) {
     const bp = town.zones.ballPit;
     if (!ctrl.wasGrounded && ctrl.minVy < -14 && feet < 2.2 && t.x > bp.minX && t.x < bp.maxX && t.z > bp.minZ && t.z < bp.maxZ) {
       emit('ballDive');
-      p.startRag(new THREE.Vector3(v.x * 0.5, -4, v.z * 0.5), randSpin(6), '풍덩!');
+      p.startRag(new THREE.Vector3(v.x * 0.5, -4, v.z * 0.5), randSpin(6));
       sfx.splash();
       puff(_v2.set(t.x, 1.2, t.z), 12, undefined, 0xfff3bf);
       p.shake = 0.35;
@@ -509,8 +432,9 @@ export function createPlayer(town) {
     if (grounded && !ctrl.wasGrounded && !tramp) {
       const balls = town.ballHandles.has(gh);
       if (balls && ctrl.minVy < -15) emit('ballDive');
-      if (ctrl.minVy < -18 || (balls && ctrl.minVy < -15)) {
-        p.startRag(new THREE.Vector3(v.x * 0.8, balls ? 2 : 4, v.z * 0.8), randSpin(6), balls ? '풍덩!' : '쿵!');
+      // 조금만 높은 데서 떨어져도 철퍼덕 (약 5m)
+      if (ctrl.minVy < -15.5 || (balls && ctrl.minVy < -15)) {
+        p.startRag(new THREE.Vector3(v.x * 0.85, balls ? 2 : 3 + Math.min(4, -ctrl.minVy * 0.12), v.z * 0.85), randSpin(7));
         if (balls) sfx.splash(); else sfx.thud();
         p.shake = Math.min(0.6, -ctrl.minVy / 50);
         puff(_v2.set(t.x, feet + 0.2, t.z), 10, undefined, balls ? 0xfff3bf : undefined);
@@ -526,11 +450,10 @@ export function createPlayer(town) {
       tramp.squash = 1;
       char.squash(0.35);
       grounded = false;
-      popup(bounce > 30 ? '슈우웅!!' : '보잉!');
       sfx.boing();
       emit('bounce', bounce);
     } else if (grounded && ctrl.jumpBuf > 0 && vy < 5) {
-      vy = 9.5; ctrl.jumpBuf = 0; grounded = false;
+      vy = 10.5; ctrl.jumpBuf = 0; grounded = false;
       char.squash(0.2);
       sfx.jump();
     }
@@ -574,7 +497,7 @@ export function createPlayer(town) {
       if (fc.unlocked) { emit('finalCannon'); return; }
       if (ctrl.lockMsg <= 0) {
         ctrl.lockMsg = 4;
-        toast(`🔒 미션을 ${game.missions?.unlockAt ?? 8}개 깨면 열려요! (지금 ${game.missions?.doneCount ?? 0}개)`);
+        toast(`잠겨 있어요 · 미션을 ${game.missions?.unlockAt ?? 8}개 깨면 열려요 <small>(지금 ${game.missions?.doneCount ?? 0}개)</small>`);
         sfx.beep();
       }
     }
@@ -590,7 +513,7 @@ export function createPlayer(town) {
       scene.remove(jp.mesh); jp.label.visible = false;
       jetMesh.visible = true;
       sparkles(jp.pos, 30, 0x74c0fc, 6);
-      toast('<b>제트팩 장착!</b> 점프한 뒤 Space를 꾹 누르면 날아올라요 🚀', 4200);
+      toast('<b>제트팩</b> · 점프한 뒤 Space를 꾹 누르면 날아올라요', 4200);
       sfx.unlock();
       emit('jetpack');
     }
@@ -628,7 +551,7 @@ export function createPlayer(town) {
     if (p.flight) {
       const f = p.flight;
       f.t += dt;
-      if (f.from === 'fart' && !f.high && tt.y - p.fartY > 10) { f.high = true; emit('fartHigh', tt.y - p.fartY); popup('방귀 비행 10m!', '#c0eb75'); }
+
       f.stillT = Math.hypot(lv.x, lv.y, lv.z) < 1.6 ? (f.stillT ?? 0) + dt : 0;
       if (f.t > 0.3 && (wet || f.stillT > 0.6 || tt.y < Math.max(heightAt(tt.x, tt.z), 0) + 0.95)) p.flight = null;
     }
@@ -636,7 +559,6 @@ export function createPlayer(town) {
     if (!p.dived && tt.x > bp.minX && tt.x < bp.maxX && tt.z > bp.minZ && tt.z < bp.maxZ && tt.y < 2.6 && p.ragMinVy < -15) {
       p.dived = true;
       emit('ballDive');
-      popup('풍덩!');
       sfx.splash();
     }
     if (tt.y < -30) { p.respawn(); return; }
@@ -648,11 +570,10 @@ export function createPlayer(town) {
   p.preStep = (dt) => {
     stepN++;
     for (const b of town.bananas) b.cd -= dt;
-    GAS.cd -= dt; GAS.msgCd -= dt; GAS.super = Math.max(0, GAS.super - dt);
-    if (GAS.charging) {
-      if (!canFart()) GAS.charging = false;
-      else { GAS.hold += dt; GAS.charge = clamp((GAS.hold - 0.12) / 0.9, 0, 1); }
-    } else GAS.v = Math.min(GAS.max, GAS.v + dt * (GAS.super > 0 ? 28 : 7));
+    if (CH.on) {
+      if (p.mode !== 'walk' && p.mode !== 'swim') p.chargeCancel();
+      else { CH.hold += dt; CH.k = clamp((CH.hold - 0.1) / 0.9, 0, 1); }
+    }
     switch (p.mode) {
       case 'walk': walkStep(dt); break;
       case 'swim': swimStep(dt); break;
@@ -689,7 +610,6 @@ export function createPlayer(town) {
     if (p.mode !== 'ending' && p.mode !== 'cannon' && p.mode !== 'away') {
       p.center(_v3);
       for (const g of town.gamepads) if (!g.taken && g.mesh.position.distanceToSquared(_v3) < 1.9 * 1.9) collectPad(g);
-      for (const b of town.beans) if (!b.taken && b.pos.distanceToSquared(_v3) < 1.5 * 1.5) eatBean(b);
     }
   };
 
@@ -699,7 +619,6 @@ export function createPlayer(town) {
     if (!char.face.sac || char.croakT > 0 || p.mode === 'away' || p.mode === 'ending' || !char.root.visible) return;
     char.croak();
     sfx.croak(quiet ? 0.55 : 1);
-    if (!quiet) wordPop('개굴!', char.headWorld(_v4).setY(_v4.y + 1.1), '#c0eb75', 0.55);
   };
   p.frame = (dt) => {
     char.update(dt);
@@ -717,8 +636,8 @@ export function createPlayer(town) {
         if (p.emote.t <= 0) p.emote = null;
         else if (mode === 'idle' || mode === 'walk') mode = p.emote.mode;
       }
-      if (GAS.charging && GAS.hold > 0.15 && (mode === 'idle' || mode === 'walk')) mode = 'strain';
-      char.animate(dt, { vel: v, grounded: ctrl.grounded, mode, steer: 0 });
+      if (CH.on && CH.hold > 0.1 && ctrl.grounded && (mode === 'idle' || mode === 'walk')) mode = 'crouch';
+      char.animate(dt, { vel: v, grounded: ctrl.grounded, mode, steer: 0, charge: CH.k });
       if (mode === 'walk') {
         ctrl.stepT += dt * sp * 0.42;
         if (ctrl.stepT > 1) { ctrl.stepT = 0; sfx.step(sp); }
@@ -742,26 +661,17 @@ export function createPlayer(town) {
       const wob = Math.sin(performance.now() / 160) * 0.12;
       char.armL.rotation.set(0, 0, Math.PI - 0.45 + wob); char.armR.rotation.set(0, 0, -Math.PI + 0.45 - wob);
     }
-    // 힘주는 중: 가스가 새어 나옴
-    if (GAS.charging && GAS.charge > 0.45 && canFart() && Math.random() < dt * 10 * GAS.charge) fartCloud(buttPos(_v2), _v3.set(0, -0.6, 0), 0.04);
     char.headWorld(_v1);
-    tag.visible = (char.root.visible || !!char.rag) && p.mode !== 'cannon';
-    tag.position.set(_v1.x, _v1.y + 0.95, _v1.z);
     if (p.mode !== 'ending' && p.mode !== 'away' && game.started) {
       const h = Math.max(0, _v1.y - 0.6);
-      if (h > game.maxHeight) {
-        game.maxHeight = h;
-        while (milestones.length && h >= milestones[0]) popup(`${milestones.shift()}m 돌파!`, '#8ce99a');
-      }
+      if (h > game.maxHeight) { game.maxHeight = h; emit('height', h); }
     }
     // 가까운 상호작용 (화면 안내용)
     p.near = null;
     if (p.mode === 'walk' || p.mode === 'swim') {
       const t = body.translation();
       const it = nearInteractable(t);
-      const npc = it ? null : game.npcs?.nearest(t, 2.4);
       if (it) p.near = { type: 'custom', text: it.prompt };
-      else if (npc) p.near = { type: 'npc', signed: npc.signed };
       else if (p.mode === 'walk' && nearestKart(t, 3.0)) p.near = { type: 'kart' };
     } else if (p.mode === 'kart') p.near = { type: 'driving' };
     else if (p.mode === 'cannon') p.near = { type: 'cannon' };
@@ -777,7 +687,7 @@ export function createPlayer(town) {
     else if (code === 'KeyC') p.croak();
   };
 
-  // ── 잠깐 사라지기 (간이 화장실·하수구·상어 배 속) ──
+  // ── 잠깐 사라지기 (상어 배 속) ──
   p.goAway = (pos, why) => {
     if (p.mode === 'kart') p.exitKart(false);
     if (p.cannon) { p.cannon.pivot.position.copy(p.cannon.pivotPos); p.cannon = null; }
@@ -787,7 +697,7 @@ export function createPlayer(town) {
     body.setEnabled(false);
     char.root.visible = false;
     if (J.on) { J.on = false; setJet(false); }
-    GAS.charging = false;
+    p.chargeCancel();
     p.mode = 'away'; p.awayPos.copy(pos); p.awayWhy = why; p.flight = null;
   };
   p.comeBack = (pos, o = {}) => {
@@ -825,7 +735,7 @@ export function createPlayer(town) {
     body.setGravityScale(1, true);
     p.mode = 'walk'; p.facing = facing; p.flight = null; ctrl.lastN = -9; ctrl.cannonCd = 0;
     ctrl.minVy = 0; ctrl.wasGrounded = true; ctrl.airT = 0; ctrl.jumpBuf = 0;
-    GAS.charging = false;
+    p.chargeCancel();
     if (J.on) { J.on = false; setJet(false); }
     char.root.position.set(at.x, at.y, at.z);
     char.root.rotation.set(0, facing, 0);

@@ -47,7 +47,7 @@ export const GROUPS = {
 
 // 여러 모듈이 같이 쓰는 상태
 export const game = {
-  started: false, elapsed: 0, flops: 0, maxHeight: 0, signed: 0,
+  started: false, elapsed: 0, flops: 0, maxHeight: 0,
   keys: new Set(),
   cam: { yaw: 0, pitch: 0.3, dist: 7.5, lastMouse: -10 },
   player: null, town: null, missions: null, ending: null, npcs: [], karts: [],
@@ -161,21 +161,22 @@ export function staticBox(x, y, z, w, h, d, material, o = {}) {
   return { mesh, col };
 }
 
-// 표지판
+// 표지판: 쇠기둥 + 진한 초록 도로 표지판 (흰 글씨)
 export function signBoard(text, x, y, z, rotY = 0, color = '#ff7a2f', width = 3.2) {
   const g = new THREE.Group();
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.4, 8), mat(0x7a4b26));
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 8), mat(0x8a9096, { metalness: 0.6, roughness: 0.45 }));
   post.position.y = 1.2;
   const tex = canvasTex(640, 200, (c, w, h) => {
-    c.fillStyle = '#fffaf0'; c.beginPath(); c.roundRect(6, 6, w - 12, h - 12, 30); c.fill();
-    c.strokeStyle = color; c.lineWidth = 18; c.stroke();
-    c.fillStyle = '#3a1d00'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    let size = 76; c.font = `900 ${size}px ${FONT}`;
-    while (c.measureText(text).width > w - 70 && size > 22) { size -= 4; c.font = `900 ${size}px ${FONT}`; }
+    c.fillStyle = '#2f5a45'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#e9ecef'; c.lineWidth = 8; c.strokeRect(14, 14, w - 28, h - 28);
+    c.fillStyle = '#f1f3f5'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    let size = 72; c.font = `700 ${size}px ${FONT}`;
+    while (c.measureText(text).width > w - 90 && size > 22) { size -= 4; c.font = `700 ${size}px ${FONT}`; }
     c.fillText(text, w / 2, h / 2 + 4);
   });
-  const board = new THREE.Mesh(new THREE.BoxGeometry(width, width * 0.3125, 0.08),
-    [mat(0xe8d9bf), mat(0xe8d9bf), mat(0xe8d9bf), mat(0xe8d9bf), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 })]);
+  const edge = mat(0x6c757d, { metalness: 0.5, roughness: 0.5 });
+  const board = new THREE.Mesh(new THREE.BoxGeometry(width, width * 0.3125, 0.06),
+    [edge, edge, edge, edge, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 })]);
   board.position.y = 2.55;
   g.add(post, board);
   g.position.set(x, y, z); g.rotation.y = rotY;

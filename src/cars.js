@@ -11,8 +11,8 @@ import { emit } from './events.js';
 const UP = new THREE.Vector3(0, 1, 0);
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _c = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _e = new THREE.Euler();
 const GHOST = groups(G.PROPS, G.WORLD | G.PROPS | G.NPC | G.KART); // 막 터진 차는 잠깐 겜브링을 통과
-const PAINTS = [0xe03131, 0x1c7ed6, 0x2f9e44, 0xf76707, 0x7048e8, 0xe64980, 0x0ca678, 0xf1f3f5, 0x343a40, 0xfab005, 0x4dabf7, 0x82c91e, 0xff8787, 0x5c7cfa];
-const LINES = ['펑!!', '콰광!!', '쾅!!', '빵!!', '콰콰쾅!!'];
+// 진짜 주차장처럼 칙칙한 색 (은색·흰색·검정이 제일 많게)
+const PAINTS = [0xb9bbb8, 0xe4e2dc, 0x2b2d30, 0x8e2f2a, 0x2e4a6b, 0x3e5a43, 0x6f6b62, 0x7b5a3c, 0x4f6f7f, 0xb9bbb8, 0xe4e2dc, 0x2b2d30, 0x9c7b3f, 0x5b4b66];
 
 // ───────────── 모양 ─────────────
 const rb = (w, h, d, r = 0.14) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2 - 0.01, h / 2 - 0.01, d / 2 - 0.01));
@@ -87,12 +87,12 @@ const TYPES = {
     },
   },
   taxi: {
-    L: 4.3, W: 1.86, roofY: 1.82, size: 1, mass: 900, paint: 0xfcc419,
+    L: 4.3, W: 1.86, roofY: 1.82, size: 1, mass: 900, paint: 0xd9ab2e,
     cols: [[0.93, 0.48, 2.15, 0, 0.48, 0], [0.82, 0.3, 1.05, 0, 1.26, -0.2]],
     build(P) { sedanBody(P); P.sign.push(place(rb(0.74, 0.26, 0.34, 0.05), 0, 1.69, -0.2)); },
   },
   truck: {
-    L: 6.8, W: 2.2, roofY: 2.5, size: 1.6, mass: 2600, paint: 0xe03131, blastR: 11,
+    L: 6.8, W: 2.2, roofY: 2.5, size: 1.6, mass: 2600, paint: 0x9e3a30, blastR: 11,
     cols: [[1.1, 0.6, 3.4, 0, 0.6, 0], [1.08, 0.7, 3.2, 0, 1.8, -0.1]],
     build(P) {
       P.paint.push(place(rb(2.2, 0.8, 6.8, 0.2), 0, 0.86, 0));
@@ -136,11 +136,11 @@ const barrelRingGeo = mergeGeometries([0.22, 0.78].map((y) => new THREE.TorusGeo
 const barrelSide = new THREE.MeshStandardMaterial({
   roughness: 0.45, metalness: 0.3,
   map: canvasTex(256, 128, (c, w, h) => {
-    c.fillStyle = '#d6332b'; c.fillRect(0, 0, w, h);
-    c.fillStyle = '#ffd43b'; c.fillRect(0, h * 0.36, w, h * 0.3);
+    c.fillStyle = '#b23a30'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#d9b03a'; c.fillRect(0, h * 0.36, w, h * 0.3);
     for (const x of [w * 0.25, w * 0.75]) {
       c.fillStyle = '#212529'; c.beginPath(); c.moveTo(x, h * 0.38); c.lineTo(x + 14, h * 0.64); c.lineTo(x - 14, h * 0.64); c.closePath(); c.fill();
-      c.fillStyle = '#ffd43b'; c.beginPath(); c.arc(x, h * 0.57, 4, 0, 7); c.fill();
+      c.fillStyle = '#d9b03a'; c.beginPath(); c.arc(x, h * 0.57, 4, 0, 7); c.fill();
     }
   }),
 });
@@ -228,10 +228,12 @@ export function createCars(town) {
     const h = _v2.set(lv.x, 0, lv.z).multiplyScalar(0.2);
     if (h.length() > 4.5) h.setLength(4.5);
     const vy = (car.barrel ? 17 : 22) + rand(0, 3) + (car.def.size > 1.3 ? 5 : 0);
-    p.launch(new THREE.Vector3(h.x, vy, h.z), { line: chain.n >= 2 ? `${chain.n}연쇄!!` : pick(LINES), flight: 'blast' });
+    const kart = p.mode === 'kart';
+    // 날아가며 빙글빙글 (팔다리 흐느적)
+    p.launch(new THREE.Vector3(h.x, vy, h.z), { line: chain.n >= 2 ? `${chain.n}연쇄` : null, flight: 'blast', spin: new THREE.Vector3(rand(-7, 7), rand(-3, 3), rand(-7, 7)) });
     p.shake = Math.max(p.shake, 0.85);
     if (chain.n >= 2) sfx.cheer();
-    emit('carHit', { car, from, chain: chain.n });
+    emit('carHit', { car, from, chain: chain.n, kart });
     emit('chain', chain.n);
   }
 
@@ -245,7 +247,7 @@ export function createCars(town) {
       if (d < R) {
         const s = 1 - d / R;
         away(_v, _v2);
-        p.launch(new THREE.Vector3(_v2.x * (5 + 9 * s) * power, (7 + 10 * s) * power, _v2.z * (5 + 9 * s) * power), { line: '으아악!', flight: 'blast', add: p.mode === 'ragdoll' });
+        p.launch(new THREE.Vector3(_v2.x * (5 + 9 * s) * power, (7 + 10 * s) * power, _v2.z * (5 + 9 * s) * power), { flight: 'blast', add: p.mode === 'ragdoll' });
         p.shake = Math.max(p.shake, 0.5 + s * 0.4);
       }
     }
@@ -316,8 +318,7 @@ export function createCars(town) {
       if (lot.alive === 0) {
         lot.autoT = 15;
         setTimeout(() => {
-          toast(`🎉 <b>주차장 차 ${lot.total}대 전부 폭파!</b><br><small>15초 뒤에 새 차가 들어와요 (초록 발판 = 바로 입고)</small>`, 5200);
-          confetti(c.clone().add(_v.set(0, 3, 0)), 120, 9);
+          toast(`<b>주차장 차 ${lot.total}대 전부 폭파</b><br><small>15초 뒤에 새 차가 들어와요 · 초록 발판을 밟으면 바로</small>`, 5200);
           sfx.fanfare();
         }, 500);
       }
@@ -347,7 +348,7 @@ export function createCars(town) {
     lot.alive = lot.total; lot.autoT = 0;
     emit('lotCount', 0, lot.total);
     sfx.honk();
-    toast(`🚗 <b>새 차 ${lot.total}대 입고!</b> 대포 타고 또 펑펑!`, 2600);
+    toast(`주차장에 새 차 <b>${lot.total}대</b>가 들어왔어요`, 2600);
   }
 
   const d2 = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
@@ -412,7 +413,7 @@ export function createCars(town) {
       }
       // 연쇄 끝
       if (chain.n > 0 && !p.flight) {
-        if (chain.n >= 3) toast(`💥 <b>${chain.n}연쇄 폭발!</b> ${chain.n >= 8 ? '전설이에요!!' : chain.n >= 5 ? '대단해요!' : '좋아요!'}`, 2400);
+        if (chain.n >= 3) toast(`<b>${chain.n}연쇄 폭발</b>`, 2400);
         chain.n = 0;
       }
       // 주차장 다시 채우기

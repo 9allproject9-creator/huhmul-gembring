@@ -75,12 +75,12 @@ export function createBalloons(town, player, cars, npcs) {
     count++;
     if (t.kind === 'car') t.car.balloons = t.balloons.length;
     sfx.balloonTie();
-    if (t.kind === 'npc') t.npc.say(pick(['으아~ 몸이 떠요!', '내려 주세요~!', '하늘을 날아요!!', '꺄아 둥실둥실~']), 2.4);
+    if (t.kind === 'npc') t.npc.say(pick(['어어?!', '내려 줘요!', '뭐야 이거!']), 2.0);
     if (count > MAX_BALLOONS) popOldest();
   }
   function popBalloon(t, i, quiet) {
     const b = t.balloons[i];
-    if (!quiet) { sfx.balloonPop(); confetti(b.mesh.position, 8, 1.5); }
+    if (!quiet) { sfx.balloonPop(); puff(b.mesh.position, 2, undefined, undefined, 0.4); }
     scene.remove(b.mesh, b.line); b.line.geometry.dispose();
     t.balloons.splice(i, 1);
     count--;
@@ -146,7 +146,7 @@ export function createBalloons(town, player, cars, npcs) {
           scene.remove(bg.mesh); bg.label.visible = false;
           gun.visible = true;
           sparkles(bg.pos, 30, 0xf783ac, 6);
-          toast('🎈 <b>벌룬건 장착!</b> 마우스 클릭(또는 G)으로 풍선 발사<br><small>주민·자동차·공·악어에 붙이면 둥실둥실 떠올라요</small>', 4600);
+          toast('<b>풍선총</b> · 클릭(또는 G)으로 풍선 발사<br><small>사람·자동차·공에 붙이면 떠올라요</small>', 4600);
           sfx.unlock();
           emit('balloonGun');
         }
@@ -166,7 +166,7 @@ export function createBalloons(town, player, cars, npcs) {
         lb.applyImpulse({ x: -v.x * 0.8 * M * dt, y: ay * M * dt, z: -v.z * 0.8 * M * dt }, true);
         const av = lb.angvel();
         lb.setAngvel({ x: av.x * 0.95, y: av.y * 0.97, z: av.z * 0.95 }, true);
-        if (t.kind === 'car' && !t.floated && p.y - t.car.y0 > 6) { t.floated = true; popup('자동차가 둥실~!', '#f783ac'); emit('carFloat', t.car); }
+        if (t.kind === 'car' && !t.floated && p.y - t.car.y0 > 6) { t.floated = true; emit('carFloat', t.car); }
         if (t.kind === 'npc' && !t.floated && p.y > heightAt(p.x, p.z) + 6) { t.floated = true; emit('npcFloat', t.npc); }
         for (let i = t.balloons.length - 1; i >= 0; i--) {
           const b = t.balloons[i];
@@ -187,7 +187,7 @@ export function createBalloons(town, player, cars, npcs) {
         if (k >= 1) {
           shots.splice(i, 1);
           if (s.tg) { scene.remove(s.mesh); attach(s.tg, s.color); }
-          else if (s.wall) { scene.remove(s.mesh); sfx.balloonPop(); confetti(s.to, 8, 1.4); puff(s.to, 3, undefined, s.color, 0.5); }
+          else if (s.wall) { scene.remove(s.mesh); sfx.balloonPop(); puff(s.to, 3, undefined, s.color, 0.5); }
           else free.push({ mesh: s.mesh, t: 0, ph: rand(0, 6) });
         }
       }

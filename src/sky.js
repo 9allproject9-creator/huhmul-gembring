@@ -7,7 +7,8 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.5;
 
-const DAY = { top: new THREE.Color(0x2f8ff0), horizon: new THREE.Color(0xc9ecff), bottom: new THREE.Color(0xa6d98f), sun: new THREE.Color(0xfff2c4) };
+// 낮 하늘: 쨍한 파랑 말고 살짝 흐린 날씨 같은 파랑
+const DAY = { top: new THREE.Color(0x4f86c4), horizon: new THREE.Color(0xd3dde4), bottom: new THREE.Color(0x8d9c84), sun: new THREE.Color(0xfff2d6) };
 const SUNSET = { top: new THREE.Color(0x3a3f9e), horizon: new THREE.Color(0xff9e6b), bottom: new THREE.Color(0x6b4a6e), sun: new THREE.Color(0xffc28a) };
 const NIGHT = { top: new THREE.Color(0x070a24), horizon: new THREE.Color(0x2b2a6b), bottom: new THREE.Color(0x10122e), sun: new THREE.Color(0x9fb4ff) };
 
@@ -54,9 +55,9 @@ stars.frustumCulled = false;
 scene.add(stars);
 
 // 빛
-export const hemi = new THREE.HemisphereLight(0xd8efff, 0x6d9152, 1.15);
+export const hemi = new THREE.HemisphereLight(0xdfe8ef, 0x6a7456, 1.15);
 scene.add(hemi);
-export const sun = new THREE.DirectionalLight(0xfff1d6, 2.7);
+export const sun = new THREE.DirectionalLight(0xfff3e0, 2.6);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 260 });
@@ -98,8 +99,8 @@ export function setSkyMood(t) { // 0 낮 → 0.5 노을 → 1 밤
   uni.sunColor.value.copy(a.sun).lerp(b.sun, k);
   scene.fog.color.copy(uni.horizon.value);
   hemi.intensity = 1.15 - t * 0.75;
-  sun.intensity = 2.7 - t * 2.1;
-  sun.color.copy(_c.set(0xfff1d6).lerp(new THREE.Color(0xff9b6b), Math.min(1, t * 2)));
+  sun.intensity = 2.6 - t * 2.0;
+  sun.color.copy(_c.set(0xfff3e0).lerp(new THREE.Color(0xff9b6b), Math.min(1, t * 2)));
   stars.material.opacity = Math.max(0, (t - 0.55) / 0.45);
   cloudMat.emissiveIntensity = 0.45 - t * 0.35;
   scene.environmentIntensity = 0.5 - t * 0.3;

@@ -1,4 +1,4 @@
-// 엔딩: 초대형 대포 → 하늘로 슝 → 노을·밤하늘·불꽃놀이·팬 메시지 → 기록판
+// 엔딩: 초대형 대포 → 하늘로 → 노을·밤하늘·불꽃놀이 → 제목 → 기록판
 import { THREE, scene, camera, game, rand, pick, clamp, smoothstep, textSprite } from './core.js';
 import { setSkyMood } from './sky.js';
 import { sfx, setJet } from './audio.js';
@@ -21,21 +21,6 @@ export function createEnding(town, player, missions) {
   function showCount(text) {
     cd.textContent = text;
     cd.classList.remove('show'); void cd.offsetWidth; cd.classList.add('show');
-  }
-  function spawnCard() {
-    const msg = CONFIG.messages[cardIdx % CONFIG.messages.length];
-    cardIdx++;
-    const s = textSprite(msg, { size: 46, pad: 26, bg: 'rgba(255,255,255,0.94)', color: '#3a1d00', border: '#ff7a2f', radius: 34 }, 0.48);
-    // 카메라에서 보이는 쪽, 겜브링 옆 (제목과 안 겹치게 조금 아래)
-    const right = _v.setFromMatrixColumn(camera.matrixWorld, 0).setY(0).normalize();
-    const toCam = _v2.copy(camera.position).sub(pos).setY(0).normalize();
-    const half = s.scale.x / 2;
-    const side = (cardIdx % 2 ? 1 : -1) * (half + rand(0.7, 1.4));
-    s.position.copy(pos).addScaledVector(right, side).addScaledVector(toCam, rand(-0.5, 0.8));
-    s.position.y += rand(-2.0, 0.3);
-    s.material.opacity = 0;
-    scene.add(s);
-    cards.push({ s, life: 0, max: 6.5 });
   }
   function clearCards() { for (const c of cards) { scene.remove(c.s); c.s.material.map.dispose(); c.s.material.dispose(); } cards.length = 0; }
 
@@ -73,16 +58,15 @@ export function createEnding(town, player, missions) {
         camLook.lerp(_v2.copy(fc.pivotPos).add(_v.set(0, 3, 0)), 1 - Math.exp(-4 * dt));
         if (t >= 3) {
           fired = true;
-          showCount('발사!!!'); sfx.bigBeep(); sfx.boom();
+          showCount('발사'); sfx.bigBeep(); sfx.boom();
           fc.pivot.position.copy(fc.pivotPos);
           start.copy(fc.muzzle); pos.copy(start); prev.copy(start);
           hdir.set(fc.dir.x, 0, fc.dir.z).normalize();
           c.restorePose();
           c.root.visible = true;
           c.root.position.copy(start);
-          c.setExpr('happy');
+          c.setExpr('shock');
           puff(fc.muzzle, 30, fc.dir, null, 2.2);
-          sparkles(fc.muzzle, 40, 0xffe066, 10);
           player.shake = 1.0;
         }
       }
@@ -103,7 +87,6 @@ export function createEnding(town, player, missions) {
           const dir = _v2.copy(vel).normalize();
           if (dir.lengthSq() > 0.5) c.root.quaternion.slerp(_q.setFromUnitVectors(UP, dir), 1 - Math.exp(-10 * dt));
           c.animate(dt, { vel, grounded: false, mode: 'superman' });
-          if (Math.random() < 0.7) sparkles(pos, 2, pick([0xffe066, 0xff922b, 0xffffff]), 2);
         } else {
           // 하늘에서 화면 보고 손 흔들기
           const yawToCam = Math.atan2(camera.position.x - pos.x, camera.position.z - pos.z);
@@ -135,10 +118,7 @@ export function createEnding(town, player, missions) {
           firework(p, undefined, 120, rand(1.3, 2.1));
           if (++fwSound % 2) sfx.firework();
         }
-        // 팬 메시지
-        cardT -= dt;
-        if (ft > 5 && cardT <= 0) { cardT = 1.25; spawnCard(); }
-        if (ft > 10 && !shown.title) { shown.title = true; $('endTitleMain').textContent = CONFIG.endingTitle; $('endTitleSub').textContent = `- ${CONFIG.maker} -`; title.classList.add('show'); sfx.fanfare(); confetti(pos.clone().add(new THREE.Vector3(0, 2, 0)), 120, 8); }
+        if (ft > 8 && !shown.title) { shown.title = true; $('endTitleMain').textContent = CONFIG.endingTitle; $('endTitleSub').textContent = CONFIG.endingSub ?? ''; title.classList.add('show'); sfx.fanfare(); }
         if (ft > 16 && !shown.credits) { shown.credits = true; api.showCredits(); }
       }
       for (let i = cards.length - 1; i >= 0; i--) {
@@ -154,16 +134,15 @@ export function createEnding(town, player, missions) {
       const pads = town.gamepads.filter((g) => g.taken).length;
       const fmt = (s) => `${Math.floor(s / 60)}분 ${String(Math.floor(s % 60)).padStart(2, '0')}초`;
       $('creditStats').innerHTML = [
-        ['⏱️', '플레이 시간', fmt(game.elapsed)],
-        ['💥', '터뜨린 차', `${game.explosions ?? 0}대`],
-        ['🔥', '최고 연쇄 폭발', `${game.cars?.chain.best ?? 0}연쇄`],
-        ['💨', '뀐 방귀', `${game.farts ?? 0}번`],
-        ['🪰', '호로록 먹은 파리', `${game.flies ?? 0}마리`],
-        ['🚀', '최고 높이', `${Math.floor(game.maxHeight)}m`],
-        ['✅', '미션', `${missions.doneCount} / ${missions.list.length}`],
-        ['✍️', '사인해 준 팬', `${game.signed}명`],
-        ['🎮', '황금 게임패드', `${pads} / ${town.gamepads.length}`],
-      ].map(([i, k, v]) => `<div class="row"><span>${i} ${k}</span><b>${v}</b></div>`).join('');
+        ['플레이 시간', fmt(game.elapsed)],
+        ['터뜨린 차', `${game.explosions ?? 0}대`],
+        ['최고 연쇄 폭발', `${game.cars?.chain.best ?? 0}연쇄`],
+        ['넘어진 횟수', `${game.flops ?? 0}번`],
+        ['먹은 파리', `${game.flies ?? 0}마리`],
+        ['최고 높이', `${Math.floor(game.maxHeight)}m`],
+        ['미션', `${missions.doneCount} / ${missions.list.length}`],
+        ['황금 게임패드', `${pads} / ${town.gamepads.length}`],
+      ].map(([k, v]) => `<div class="row"><span>${k}</span><b>${v}</b></div>`).join('');
       $('creditMaker').textContent = `만든 사람: ${CONFIG.maker}`;
       credits.classList.add('show');
     },

@@ -13,8 +13,6 @@ export function createFlies(town, player) {
   const spots = [];
   for (const x of [-17.5, 3.5, 24.5]) spots.push([x, 1.5, -22.6, 3]);   // 거리 쓰레기통
   for (const x of [-24, -6, 12, 26]) spots.push([x, 2.1, -38.2, 4]);    // 뒷골목 큰 쓰레기통
-  for (const l of town.loos) spots.push([l.front.x, 1.7, l.front.z, 3]); // 간이 화장실
-  spots.push([town.toilet.x, town.toilet.rimY + 1.3, town.toilet.z, 6]);  // 대왕 변기
   spots.push([town.pipeOut.x, 1.6, town.pipeOut.z + 3.5, 4]);            // 하수구 출구
 
   const flies = [];
@@ -64,9 +62,7 @@ export function createFlies(town, player) {
           game.flies = (game.flies ?? 0) + 1;
           api.eaten = game.flies;
           sfx.slurp();
-          sparkles(f.pos, 6, 0xc0eb75, 2);
-          wordPop(Math.random() < 0.25 ? '냠냠!' : '호로록!', _v.copy(_h).setY(_h.y + 0.7), '#d8f5a2', 0.6);
-          if (game.flies === 1) toast('🪰 혀로 쭉~ <b>호로록!</b> 개구리 겜브링이 파리를 먹었어요 <small>(쓰레기통·화장실 근처에 많아요)</small>', 3000);
+          if (game.flies === 1) toast('혀로 <b>파리</b>를 잡아먹었어요 <small>(쓰레기통 근처에 많아요)</small>', 3000);
           emit('fly', game.flies);
         }
       }

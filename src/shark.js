@@ -108,13 +108,11 @@ export function createShark(player, npcs) {
     _v.set(st.pos.x + Math.sin(st.head) * 2, SURF, st.pos.z + Math.cos(st.head) * 2);
     splash(_v, 50, 1.6);
     _v.y = 1.6;
-    wordPop('꿀꺽!', _v, '#ffe3e3', 1.0);
     if (v.kind === 'player') {
       player.goAway(_v.set(st.pos.x, SURF, st.pos.z), 'shark');
-      popup('으악 상어한테 먹혔다!!', '#ff8787');
       player.shake = Math.max(player.shake ?? 0, 0.8);
     } else {
-      v.npc.say('으아아악!!', 1.2);
+      v.npc.say('으악!', 1.2);
       v.npc.vanish();
     }
   }
@@ -128,11 +126,10 @@ export function createShark(player, npcs) {
     const vel = new THREE.Vector3(clamp(-mx * 0.05, -2, 2) + rand(-1.5, 1.5), 13, toBeach);
     sfx.whoosh(); sfx.splash();
     splash(_v.set(mx, SURF, mz), 30, 1.2);
-    wordPop('퉤!', _v.set(mx, 2.2, mz), '#ffffff', 1.0);
     if (v.kind === 'player') {
       if (player.mode === 'away' && player.awayWhy === 'shark') {
-        player.comeBack(out, { rag: true, vel, line: '퉤! 맛없대요…', flight: 'shark' });
-        toast('🦈 <b>상어한테 꿀꺽!</b> …했는데 맛없다고 뱉었어요 😂', 3200);
+        player.comeBack(out, { rag: true, vel, flight: 'shark' });
+        toast('<b>상어</b>한테 먹혔다가 도로 뱉어졌어요', 3200);
       }
     } else v.npc.appear(out, vel);
     emit('sharkEat', { who: v.kind, npc: v.npc });
@@ -162,13 +159,13 @@ export function createShark(player, npcs) {
           st.sense = best ? st.sense + dt : Math.max(0, st.sense - dt * 2);
           if (best && st.sense > 2.5) {
             st.mode = 'hunt'; st.t = 0; st.victim = best; st.dunT = 0;
-            if (best.kind === 'player' && !st.warned) { st.warned = true; toast('🦈 <b>상어다!!</b> 빨리 바닷가로 헤엄쳐요! <small>(Shift 빠르게 · Space 점프)</small>', 3000); }
+            if (best.kind === 'player' && !st.warned) { st.warned = true; toast('<b>상어</b>가 다가와요 · 바닷가로 헤엄쳐요 <small>(Shift 빠르게)</small>', 3000); }
           }
           break;
         }
         case 'hunt': {
           const v = st.victim;
-          if (!swimmerPos(v, vp)) { st.mode = 'cool'; st.t = 0; st.cool = 3; st.sense = 0; if (v.kind === 'player' && player.mode === 'walk') popup('휴~ 살았다!', '#a5d8ff'); break; }
+          if (!swimmerPos(v, vp)) { st.mode = 'cool'; st.t = 0; st.cool = 3; st.sense = 0; break; }
           const d = Math.hypot(vp.x - st.pos.x, vp.z - st.pos.z);
           // 둥… 둥… (가까울수록 빨라져요)
           st.dunT -= dt;
